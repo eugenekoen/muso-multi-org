@@ -4777,64 +4777,196 @@ body:not(.logged-in) .app-footer {
     text-decoration: underline;
 }
 
-/* Setlist modal item actions & key selector */
+/* Setlist modal item cards, actions & key selector */
+#current-setlist-items li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+}
+
+.setlist-item-header {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+}
+
+.setlist-item-num {
+    font-size: 13px;
+    font-weight: 700;
+    opacity: 0.65;
+    flex-shrink: 0;
+}
+
+#current-setlist-items .song-name {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
 .setlist-item-actions {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin-left: 10px;
+    margin-left: 0;
     flex-shrink: 0;
 }
 
 .modal-content .setlist-item-key-select,
 .setlist-item-key-select {
     width: auto;
-    min-width: 58px;
-    margin-bottom: 0;
-    padding: 4px 8px;
-    font-size: 12px;
+    min-width: 64px;
+    height: 34px;
+    margin: 0;
+    padding: 0 10px;
+    font-size: 13px;
     font-weight: 600;
-    border-radius: 4px;
+    border-radius: 6px;
     border: 1px solid var(--gray-300);
 }
 
 .move-up-btn,
 .move-down-btn {
-    background: var(--gray-100);
-    color: var(--gray-700);
-    border: 1px solid var(--gray-300);
-    border-radius: 4px;
-    padding: 4px 8px;
-    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    font-size: 13px;
     line-height: 1;
+    background: #ffffff;
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
     cursor: pointer;
     transition: all var(--transition-fast);
 }
 
 .move-up-btn:hover:not(:disabled),
 .move-down-btn:hover:not(:disabled) {
-    background: var(--gray-200);
-    color: var(--gray-900);
+    background: #e2e8f0;
+    color: #0f172a;
 }
 
 .move-up-btn:disabled,
 .move-down-btn:disabled {
-    opacity: 0.4;
+    opacity: 0.35;
     cursor: not-allowed;
+}
+
+#current-setlist-items .remove-song-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0 10px;
+    margin-left: 2px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+body.theme-dark .setlist-item-num {
+    color: #9ca3af;
 }
 
 body.theme-dark .move-up-btn,
 body.theme-dark .move-down-btn {
-    background: #222639;
-    color: #e5e7eb;
-    border-color: #374151;
+    background: #2d334a;
+    color: #f3f4f6;
+    border-color: #4b5563;
+}
+
+body.theme-dark .move-up-btn:hover:not(:disabled),
+body.theme-dark .move-down-btn:hover:not(:disabled) {
+    background: #3b4260;
+    border-color: #60a5fa;
+    color: #ffffff;
+}
+
+body.theme-midnight-blue .setlist-item-num {
+    color: #7dd3fc;
 }
 
 body.theme-midnight-blue .move-up-btn,
 body.theme-midnight-blue .move-down-btn {
-    background: #1a3050;
+    background: #223d66;
     color: #e0f2fe;
-    border-color: #1e3a5f;
+    border-color: rgba(56, 189, 248, 0.45);
+}
+
+body.theme-midnight-blue .move-up-btn:hover:not(:disabled),
+body.theme-midnight-blue .move-down-btn:hover:not(:disabled) {
+    background: #2b4e80;
+    border-color: #38bdf8;
+    color: #ffffff;
+}
+
+@media (max-width: 600px) {
+    #current-setlist-items {
+        padding: 8px;
+        max-height: 45vh;
+    }
+
+    #current-setlist-items li {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 12px;
+    }
+
+    .setlist-item-header {
+        width: 100%;
+    }
+
+    #current-setlist-items .song-name {
+        font-size: 15px;
+    }
+
+    .setlist-item-actions {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: 0;
+    }
+
+    .modal-content .setlist-item-key-select,
+    .setlist-item-key-select {
+        height: 38px;
+        min-width: 72px;
+        font-size: 15px;
+        padding: 0 10px;
+    }
+
+    .move-up-btn,
+    .move-down-btn {
+        width: 42px;
+        height: 38px;
+        min-width: 42px;
+        min-height: 38px;
+        font-size: 14px;
+    }
+
+    #current-setlist-items .remove-song-btn {
+        margin-left: auto;
+        height: 38px;
+        min-height: 38px;
+        padding: 0 12px;
+        font-size: 13px;
+    }
 }
 
 /* Song authoring toolbar, line-length hint & live preview */

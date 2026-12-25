@@ -332,16 +332,21 @@ function renderSetlistUI()
     tempSetlist.forEach((item, index) =>
     {
         const listItem = document.createElement('li');
-        listItem.setAttribute('draggable', 'true');
         listItem.dataset.index = String(index);
 
-        const dragHandle = document.createElement('span');
-        dragHandle.className = 'drag-handle';
-        dragHandle.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M2 5.5a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5zm0 5a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5z"/></svg>';
+        const headerDiv = document.createElement('div');
+        headerDiv.className = 'setlist-item-header';
+
+        const numSpan = document.createElement('span');
+        numSpan.className = 'setlist-item-num';
+        numSpan.textContent = `${index + 1}.`;
 
         const nameSpan = document.createElement('span');
         nameSpan.className = 'song-name';
         nameSpan.textContent = item.displayName || 'Unknown Song';
+
+        headerDiv.appendChild(numSpan);
+        headerDiv.appendChild(nameSpan);
 
         const actionsDiv = document.createElement('div');
         actionsDiv.className = 'setlist-item-actions';
@@ -371,7 +376,10 @@ function renderSetlistUI()
         moveUpBtn.dataset.index = String(index);
         moveUpBtn.setAttribute('aria-label', 'Move up');
         moveUpBtn.title = 'Move up';
-        moveUpBtn.textContent = '↑';
+        const upIcon = document.createElement('i');
+        upIcon.className = 'fa-solid fa-arrow-up';
+        upIcon.setAttribute('aria-hidden', 'true');
+        moveUpBtn.appendChild(upIcon);
         if (index === 0) moveUpBtn.disabled = true;
 
         const moveDownBtn = document.createElement('button');
@@ -380,7 +388,10 @@ function renderSetlistUI()
         moveDownBtn.dataset.index = String(index);
         moveDownBtn.setAttribute('aria-label', 'Move down');
         moveDownBtn.title = 'Move down';
-        moveDownBtn.textContent = '↓';
+        const downIcon = document.createElement('i');
+        downIcon.className = 'fa-solid fa-arrow-down';
+        downIcon.setAttribute('aria-hidden', 'true');
+        moveDownBtn.appendChild(downIcon);
         if (index === tempSetlist.length - 1) moveDownBtn.disabled = true;
 
         const removeBtn = document.createElement('button');
@@ -388,15 +399,18 @@ function renderSetlistUI()
         removeBtn.className = 'remove-song-btn';
         removeBtn.dataset.index = String(index);
         removeBtn.setAttribute('aria-label', `Remove ${item.displayName || 'song'}`);
-        removeBtn.textContent = 'Remove';
+        const trashIcon = document.createElement('i');
+        trashIcon.className = 'fa-solid fa-trash-can';
+        trashIcon.setAttribute('aria-hidden', 'true');
+        removeBtn.appendChild(trashIcon);
+        removeBtn.appendChild(document.createTextNode(' Remove'));
 
         actionsDiv.appendChild(keySelect);
         actionsDiv.appendChild(moveUpBtn);
         actionsDiv.appendChild(moveDownBtn);
         actionsDiv.appendChild(removeBtn);
 
-        listItem.appendChild(dragHandle);
-        listItem.appendChild(nameSpan);
+        listItem.appendChild(headerDiv);
         listItem.appendChild(actionsDiv);
         currentSetlistItemsUl.appendChild(listItem);
     });
