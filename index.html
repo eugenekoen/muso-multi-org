@@ -1424,25 +1424,26 @@
     <div id="schedule-manager-modal" class="modal" aria-modal="true" role="dialog"
         aria-labelledby="schedule-manager-title">
         <div class="modal-content large">
-            <button type="button" class="close-schedule-manager-modal-btn close-modal-btn"
-                aria-label="Close Schedule Manager dialog">×</button>
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 25px;">
-                <h2 id="schedule-manager-title" style="margin: 0;">Schedule Manager</h2>
-                <div class="year-selector-wrapper">
-                    <label>Year</label>
-                    <select id="schedule-year-select" onchange="window.scheduleModule.switchYear(this.value)">
-                        <!-- Dynamically populated -->
-                    </select>
+            <div class="schedule-modal-header">
+                <div class="schedule-modal-title-row">
+                    <h2 id="schedule-manager-title">Schedule Manager</h2>
+                    <button type="button" class="close-schedule-manager-modal-btn close-modal-btn"
+                        aria-label="Close Schedule Manager dialog">×</button>
                 </div>
-            </div>
-
-
-            <!-- Quarter Tabs -->
-            <div class="quarter-tabs">
-                <button class="quarter-tab" data-quarter="1">Q1</button>
-                <button class="quarter-tab" data-quarter="2">Q2</button>
-                <button class="quarter-tab" data-quarter="3">Q3</button>
-                <button class="quarter-tab" data-quarter="4">Q4</button>
+                <div class="schedule-modal-controls">
+                    <div class="year-selector-wrapper">
+                        <label for="schedule-year-select">Year</label>
+                        <select id="schedule-year-select" onchange="window.scheduleModule.switchYear(this.value)">
+                            <!-- Dynamically populated -->
+                        </select>
+                    </div>
+                    <div class="quarter-tabs" role="tablist" aria-label="Select quarter">
+                        <button type="button" class="quarter-tab" data-quarter="1" role="tab">Q1</button>
+                        <button type="button" class="quarter-tab" data-quarter="2" role="tab">Q2</button>
+                        <button type="button" class="quarter-tab" data-quarter="3" role="tab">Q3</button>
+                        <button type="button" class="quarter-tab" data-quarter="4" role="tab">Q4</button>
+                    </div>
+                </div>
             </div>
 
 

@@ -838,21 +838,34 @@ function renderYearSelector()
 /**
  * Update quarter tab active states
  */
+const QUARTER_MONTHS = {
+    1: 'Jan–Mar',
+    2: 'Apr–Jun',
+    3: 'Jul–Sep',
+    4: 'Oct–Dec'
+};
+
 function updateQuarterTabs()
 {
     document.querySelectorAll('.quarter-tab').forEach(tab =>
     {
-        const quarter = parseInt(tab.dataset.quarter);
-        // Update label to include year for context
-        tab.textContent = `Q${quarter} ${currentYear}`;
+        const quarter = parseInt(tab.dataset.quarter, 10);
+        const isActive = quarter === currentQuarter;
 
-        if (quarter === currentQuarter)
-        {
-            tab.classList.add('active');
-        } else
-        {
-            tab.classList.remove('active');
-        }
+        tab.textContent = '';
+
+        const codeSpan = document.createElement('span');
+        codeSpan.className = 'quarter-code';
+        codeSpan.textContent = `Q${quarter}`;
+
+        const monthsSpan = document.createElement('span');
+        monthsSpan.className = 'quarter-months';
+        monthsSpan.textContent = QUARTER_MONTHS[quarter] || '';
+
+        tab.appendChild(codeSpan);
+        tab.appendChild(monthsSpan);
+        tab.classList.toggle('active', isActive);
+        tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
     });
 }
 

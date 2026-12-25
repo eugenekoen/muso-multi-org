@@ -1119,9 +1119,9 @@ document.addEventListener('DOMContentLoaded', () =>
     // Handle Quarter Tabs
     document.querySelectorAll('.quarter-tab').forEach(tab =>
     {
-        tab.addEventListener('click', (e) =>
+        tab.addEventListener('click', () =>
         {
-            const quarter = parseInt(e.target.dataset.quarter);
+            const quarter = parseInt(tab.dataset.quarter, 10);
             window.scheduleModule.switchQuarter(quarter);
         });
     });
