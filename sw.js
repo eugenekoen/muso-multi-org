@@ -3,7 +3,7 @@
  * Caches app shell files for offline use.
  */
 
-const CACHE_NAME = 'mihn-app-v14';
+const CACHE_NAME = 'mihn-app-v15';
 
 const APP_SHELL_FILES = [
     '/',

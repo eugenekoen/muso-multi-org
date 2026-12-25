@@ -1091,7 +1091,10 @@
                     <textarea id="edit-song-textarea" wrap="off" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Edit song chords"></textarea>
                 </div>
                 <div>
-                    <label for="edit-song-lyrics-textarea">Lyrics:</label>
+                    <div class="textarea-label-row">
+                        <label for="edit-song-lyrics-textarea">Lyrics:</label>
+                        <span id="edit-lyrics-line-hint" class="line-length-hint" aria-live="polite"></span>
+                    </div>
                     <textarea id="edit-song-lyrics-textarea" wrap="off" aria-label="Edit song lyrics"></textarea>
                 </div>
             </div>
@@ -1142,7 +1145,10 @@
                 </div>
 
                 <div>
-                    <label for="new-song-lyrics">Lyrics:</label>
+                    <div class="textarea-label-row">
+                        <label for="new-song-lyrics">Lyrics:</label>
+                        <span id="add-lyrics-line-hint" class="line-length-hint" aria-live="polite"></span>
+                    </div>
                     <textarea id="new-song-lyrics" wrap="off" aria-label="Enter song lyrics"></textarea>
                 </div>
             </div>

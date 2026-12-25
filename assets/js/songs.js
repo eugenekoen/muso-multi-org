@@ -204,12 +204,16 @@ async function openEditModal(songIdentifier, displayName)
         editSongDisplayName.value = displayName;
     }
 
-    // Reset soft line-length hint
-    const editLineHint = document.getElementById('edit-chords-line-hint');
-    if (editLineHint)
+    // Reset dynamic line-length hints
+    ['edit-chords-line-hint', 'edit-lyrics-line-hint'].forEach(id =>
     {
-        editLineHint.textContent = '';
-    }
+        const hint = document.getElementById(id);
+        if (hint)
+        {
+            hint.textContent = '';
+            hint.classList.remove('over-limit');
+        }
+    });
 
     // Reset delete button state and visibility based on role
     if (deleteSongBtn)
@@ -486,11 +490,15 @@ PASTE SONG HERE (with 2 spacings on left)
     newSongIdentifierInput.dataset.manualEdit = 'false';
     newSongChordsTextarea.value = SONG_TEMPLATE;
     newSongLyricsTextarea.value = '';
-    const addLineHint = document.getElementById('add-chords-line-hint');
-    if (addLineHint)
+    ['add-chords-line-hint', 'add-lyrics-line-hint'].forEach(id =>
     {
-        addLineHint.textContent = '';
-    }
+        const hint = document.getElementById(id);
+        if (hint)
+        {
+            hint.textContent = '';
+            hint.classList.remove('over-limit');
+        }
+    });
     const newSongShared = document.getElementById('new-song-shared');
     if (newSongShared) newSongShared.value = 'false';
     addSongModal.style.display = 'block';

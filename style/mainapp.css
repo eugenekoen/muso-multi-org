@@ -5002,6 +5002,15 @@ body.theme-midnight-blue .line-length-hint {
     color: #fbbf24;
 }
 
+.line-length-hint.over-limit {
+    color: #dc2626;
+}
+
+body.theme-dark .line-length-hint.over-limit,
+body.theme-midnight-blue .line-length-hint.over-limit {
+    color: #f87171;
+}
+
 /* Mobile Song Editor: maximize horizontal space & keep lines unwrapped */
 @media (max-width: 600px) {
     #edit-song-modal,

@@ -1355,52 +1355,58 @@ document.addEventListener('DOMContentLoaded', () =>
         }
     });
 
-    // --- SONG AUTHORING UX: Soft line-length hint & auto-slugify ---
+    // --- SONG AUTHORING UX: Dynamic per-line 50-char indicator & auto-slugify ---
     function updateLineLengthHint(textareaEl, hintEl)
     {
         if (!textareaEl || !hintEl) return;
-        const lines = (textareaEl.value || '').split(/\r?\n/);
-        let longLineCount = 0;
-        for (let i = 0; i < lines.length; i++)
-        {
-            if (lines[i].length > 50) longLineCount++;
-        }
-        if (longLineCount === 0)
+        const value = textareaEl.value || '';
+        const pos = typeof textareaEl.selectionStart === 'number' ? textareaEl.selectionStart : value.length;
+        const before = value.slice(0, pos);
+        const lineNumber = before.split('\n').length;
+        const lineStart = before.lastIndexOf('\n') + 1;
+        const nextNewline = value.indexOf('\n', pos);
+        const lineEnd = nextNewline === -1 ? value.length : nextNewline;
+        const currentLine = value.slice(lineStart, lineEnd).replace(/\r$/, '');
+        const colInLine = pos - lineStart;
+        const effectiveLen = Math.max(currentLine.trimEnd().length, colInLine);
+
+        if (effectiveLen < 50)
         {
             hintEl.textContent = '';
-        } else if (longLineCount === 1)
+            hintEl.classList.remove('over-limit');
+        } else if (effectiveLen === 50)
         {
-            hintEl.textContent = '1 line > 50 chars (exceeds 50-char stage width)';
+            hintEl.textContent = `Line ${lineNumber}: 50/50 chars (limit reached)`;
+            hintEl.classList.remove('over-limit');
         } else
         {
-            hintEl.textContent = `${longLineCount} lines > 50 chars (exceeds 50-char stage width)`;
+            hintEl.textContent = `Line ${lineNumber}: ${effectiveLen}/50 chars (over limit)`;
+            hintEl.classList.add('over-limit');
         }
     }
 
     function wireSongEditorUX(config)
     {
-        const chordsTextarea = document.getElementById(config.chordsId);
+        const textarea = document.getElementById(config.textareaId);
         const hintEl = document.getElementById(config.hintId);
+        if (!textarea || !hintEl) return;
 
-        if (chordsTextarea)
+        const handler = () => updateLineLengthHint(textarea, hintEl);
+        ['input', 'keyup', 'click', 'focus', 'select'].forEach(evt =>
         {
-            chordsTextarea.addEventListener('input', () =>
-            {
-                updateLineLengthHint(chordsTextarea, hintEl);
-            });
-            updateLineLengthHint(chordsTextarea, hintEl);
-        }
+            textarea.addEventListener(evt, handler);
+        });
+        textarea.addEventListener('blur', () =>
+        {
+            hintEl.textContent = '';
+            hintEl.classList.remove('over-limit');
+        });
     }
 
-    wireSongEditorUX({
-        chordsId: 'new-song-chords',
-        hintId: 'add-chords-line-hint'
-    });
-
-    wireSongEditorUX({
-        chordsId: 'edit-song-textarea',
-        hintId: 'edit-chords-line-hint'
-    });
+    wireSongEditorUX({ textareaId: 'new-song-chords', hintId: 'add-chords-line-hint' });
+    wireSongEditorUX({ textareaId: 'new-song-lyrics', hintId: 'add-lyrics-line-hint' });
+    wireSongEditorUX({ textareaId: 'edit-song-textarea', hintId: 'edit-chords-line-hint' });
+    wireSongEditorUX({ textareaId: 'edit-song-lyrics-textarea', hintId: 'edit-lyrics-line-hint' });
 
     // Auto-slugify Add Song title into identifier unless manually edited
     const newSongDisplayNameInput = document.getElementById('new-song-display-name');
