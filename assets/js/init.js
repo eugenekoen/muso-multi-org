@@ -370,7 +370,9 @@ document.addEventListener('DOMContentLoaded', () =>
                 if (!k || preservedKeys.has(k)) continue;
                 if (
                     k === 'activeOrganizationId' ||
+                    k === 'activeOrganizationName' ||
                     k === 'cachedAuthUser' ||
+                    k.startsWith('activeSetlistLabel_') ||
                     k.startsWith('cached') ||
                     k.startsWith('sb-') ||
                     k.startsWith('supabase')
@@ -682,12 +684,174 @@ document.addEventListener('DOMContentLoaded', () =>
         });
     }
 
+    // --- MULTI-SETLIST DASHBOARD & MODAL CONTROLS ---
+    const dashboardSetlistTabs = document.getElementById('dashboard-setlist-tabs');
+    const setlistSelectorDropdown = document.getElementById('setlist-selector-dropdown');
+    const newSetlistBtn = document.getElementById('new-setlist-btn');
+    const deleteSetlistBtn = document.getElementById('delete-setlist-btn');
+    const newSetlistRow = document.getElementById('new-setlist-row');
+    const newSetlistNameInput = document.getElementById('new-setlist-name-input');
+    const createSetlistConfirmBtn = document.getElementById('create-setlist-confirm-btn');
+    const createSetlistCancelBtn = document.getElementById('create-setlist-cancel-btn');
+    const setlistModalMsg = document.getElementById('setlist-modal-msg');
+
+    function showSetlistModalMsg(message, isError = false)
+    {
+        if (!setlistModalMsg) return;
+        setlistModalMsg.textContent = message;
+        setlistModalMsg.style.color = isError ? '#ef4444' : '#10b981';
+        if (message)
+        {
+            setTimeout(() =>
+            {
+                if (setlistModalMsg.textContent === message)
+                {
+                    setlistModalMsg.textContent = '';
+                }
+            }, 4000);
+        }
+    }
+
+    if (dashboardSetlistTabs)
+    {
+        dashboardSetlistTabs.addEventListener('click', (event) =>
+        {
+            const tabBtn = event.target.closest('.setlist-tab-btn');
+            if (!tabBtn) return;
+            const label = tabBtn.dataset.setlistLabel;
+            if (label && window.setlistModule?.selectSetlist)
+            {
+                window.setlistModule.selectSetlist(label);
+            }
+        });
+    }
+
     manageSetlistBtn.addEventListener('click', () =>
     {
+        if (newSetlistRow) newSetlistRow.style.display = 'none';
+        if (newSetlistNameInput) newSetlistNameInput.value = '';
+        showSetlistModalMsg('');
         setlistModal.style.display = 'block';
         window.setlistModule.initSetlistEdit();
+        if (window.setlistModule.renderModalSetlistSelector)
+        {
+            window.setlistModule.renderModalSetlistSelector();
+        }
         window.setlistModule.renderSetlistUI();
     });
+
+    if (setlistSelectorDropdown)
+    {
+        setlistSelectorDropdown.addEventListener('change', () =>
+        {
+            const nextLabel = setlistSelectorDropdown.value;
+            if (window.setlistModule?.hasUnsavedChanges?.())
+            {
+                if (!confirm('You have unsaved changes to this setlist. Switch anyway and discard them?'))
+                {
+                    setlistSelectorDropdown.value = window.setlistModule.getActiveSetlistLabel();
+                    return;
+                }
+            }
+            if (newSetlistRow) newSetlistRow.style.display = 'none';
+            showSetlistModalMsg('');
+            window.setlistModule.selectSetlist(nextLabel, { fromModal: true });
+        });
+    }
+
+    if (newSetlistBtn && newSetlistRow)
+    {
+        newSetlistBtn.addEventListener('click', () =>
+        {
+            const isHidden = newSetlistRow.style.display === 'none' || !newSetlistRow.style.display;
+            newSetlistRow.style.display = isHidden ? 'flex' : 'none';
+            showSetlistModalMsg('');
+            if (isHidden && newSetlistNameInput)
+            {
+                newSetlistNameInput.value = '';
+                newSetlistNameInput.focus();
+            }
+        });
+    }
+
+    if (createSetlistCancelBtn && newSetlistRow)
+    {
+        createSetlistCancelBtn.addEventListener('click', () =>
+        {
+            newSetlistRow.style.display = 'none';
+            if (newSetlistNameInput) newSetlistNameInput.value = '';
+            showSetlistModalMsg('');
+        });
+    }
+
+    async function handleCreateSetlistConfirm()
+    {
+        if (!newSetlistNameInput || !createSetlistConfirmBtn) return;
+        if (window.setlistModule?.hasUnsavedChanges?.())
+        {
+            if (!confirm('You have unsaved changes to the current setlist. Create and switch to the new setlist anyway?'))
+            {
+                return;
+            }
+        }
+        const name = newSetlistNameInput.value;
+        createSetlistConfirmBtn.disabled = true;
+        createSetlistConfirmBtn.textContent = 'Creating...';
+        try
+        {
+            const result = await window.setlistModule.createSetlist(name);
+            if (!result?.ok)
+            {
+                showSetlistModalMsg(result?.error || 'Could not create setlist.', true);
+                return;
+            }
+            newSetlistNameInput.value = '';
+            if (newSetlistRow) newSetlistRow.style.display = 'none';
+            showSetlistModalMsg(`Created "${result.label}"!`);
+        } finally
+        {
+            createSetlistConfirmBtn.disabled = false;
+            createSetlistConfirmBtn.textContent = 'Create';
+        }
+    }
+
+    if (createSetlistConfirmBtn)
+    {
+        createSetlistConfirmBtn.addEventListener('click', handleCreateSetlistConfirm);
+    }
+    if (newSetlistNameInput)
+    {
+        newSetlistNameInput.addEventListener('keyup', (e) =>
+        {
+            if (e.key === 'Enter') handleCreateSetlistConfirm();
+            if (e.key === 'Escape' && newSetlistRow) newSetlistRow.style.display = 'none';
+        });
+    }
+
+    if (deleteSetlistBtn)
+    {
+        deleteSetlistBtn.addEventListener('click', async () =>
+        {
+            const label = window.setlistModule.getActiveSetlistLabel();
+            const displayName = window.setlistModule.formatSetlistName(label);
+            if (!confirm(`Delete the "${displayName}" setlist? This cannot be undone.`)) return;
+
+            deleteSetlistBtn.disabled = true;
+            try
+            {
+                const result = await window.setlistModule.deleteSetlist(label);
+                if (!result?.ok)
+                {
+                    showSetlistModalMsg(result?.error || 'Could not delete setlist.', true);
+                    return;
+                }
+                showSetlistModalMsg(`Deleted "${displayName}".`);
+            } finally
+            {
+                deleteSetlistBtn.disabled = false;
+            }
+        });
+    }
 
     // Song search in setlist modal
     let setlistSearchTimeout;
@@ -1141,7 +1305,7 @@ document.addEventListener('DOMContentLoaded', () =>
     document.querySelector('.close-key-manager-modal-btn')?.addEventListener('click', () => keyManagerModal.style.display = 'none');
     document.querySelector('.close-forgot-password-modal-btn').addEventListener('click', () => forgotPasswordModal.style.display = 'none');
 
-    const closeSetlistModalBtn = setlistModal?.querySelector('.close-modal-btn');
+    const closeSetlistModalBtn = setlistModal?.querySelector('.close-setlist-modal-btn, .close-modal-btn');
     if (closeSetlistModalBtn)
     {
         closeSetlistModalBtn.addEventListener('click', () =>

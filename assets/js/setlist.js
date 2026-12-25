@@ -3,14 +3,96 @@
  * Handles setlist management, drag-drop reordering
  */
 
+const DEFAULT_SETLIST_LABEL = 'current_weekend';
+let activeSetlistLabel = DEFAULT_SETLIST_LABEL;
+let allSetlists = [{ label: DEFAULT_SETLIST_LABEL, songs: [] }];
 let currentSetlist = [];
 let tempSetlist = [];
-const setlistLabel = 'current_weekend';
 const OFFLINE_CACHE_TTL_MS = 5 * 60 * 60 * 1000;
 let isPrefetchingSetlist = false;
 let activePrefetchPromise = null;
 let pendingPrefetchOrgId = null;
 const STANDARD_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+function formatSetlistName(label)
+{
+    if (!label || label === DEFAULT_SETLIST_LABEL) return 'This Weekend';
+    return String(label);
+}
+
+function getAllSetlistsCacheKey(organizationId)
+{
+    return `cachedSetlists_${organizationId}`;
+}
+
+function getActiveLabelStorageKey(organizationId)
+{
+    return `activeSetlistLabel_${organizationId}`;
+}
+
+function normalizeSetlistsList(rows)
+{
+    const byLabel = new Map();
+    byLabel.set(DEFAULT_SETLIST_LABEL, { label: DEFAULT_SETLIST_LABEL, songs: [] });
+
+    (Array.isArray(rows) ? rows : []).forEach(row =>
+    {
+        if (!row || typeof row.label !== 'string') return;
+        const label = row.label.trim();
+        if (!label) return;
+        const songs = Array.isArray(row.songs) ? row.songs : [];
+        byLabel.set(label, { label, songs });
+    });
+
+    const defaultEntry = byLabel.get(DEFAULT_SETLIST_LABEL);
+    const others = Array.from(byLabel.values())
+        .filter(item => item.label !== DEFAULT_SETLIST_LABEL)
+        .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+
+    return [defaultEntry, ...others];
+}
+
+function persistSetlistsCache(organizationId)
+{
+    if (!organizationId) return;
+    safeSetItem(getAllSetlistsCacheKey(organizationId), JSON.stringify(allSetlists));
+    safeSetItem(`cachedSetlist_${organizationId}`, JSON.stringify(currentSetlist));
+    safeSetItem(getActiveLabelStorageKey(organizationId), activeSetlistLabel);
+}
+
+function syncActiveSetlist(organizationId)
+{
+    if (organizationId)
+    {
+        const savedLabel = localStorage.getItem(getActiveLabelStorageKey(organizationId));
+        if (savedLabel && allSetlists.some(s => s.label === savedLabel))
+        {
+            activeSetlistLabel = savedLabel;
+        } else if (!allSetlists.some(s => s.label === activeSetlistLabel))
+        {
+            activeSetlistLabel = DEFAULT_SETLIST_LABEL;
+        }
+    } else
+    {
+        activeSetlistLabel = DEFAULT_SETLIST_LABEL;
+    }
+
+    const activeEntry = allSetlists.find(s => s.label === activeSetlistLabel) || allSetlists[0];
+    activeSetlistLabel = activeEntry ? activeEntry.label : DEFAULT_SETLIST_LABEL;
+    currentSetlist = activeEntry && Array.isArray(activeEntry.songs)
+        ? JSON.parse(JSON.stringify(activeEntry.songs))
+        : [];
+
+    if (organizationId)
+    {
+        persistSetlistsCache(organizationId);
+    }
+}
+
+function hasUnsavedChanges()
+{
+    return JSON.stringify(tempSetlist) !== JSON.stringify(currentSetlist);
+}
 
 function safeSetItem(key, value)
 {
@@ -53,7 +135,20 @@ function readSongCache(organizationId, songIdentifier)
 async function prefetchSetlistSongs(organizationId)
 {
     const orgId = organizationId || window.activeOrganizationId || localStorage.getItem('activeOrganizationId');
-    if (!orgId || !Array.isArray(currentSetlist) || currentSetlist.length === 0) return;
+    if (!orgId) return;
+
+    const allSongNames = [];
+    allSetlists.forEach(s =>
+    {
+        if (s && Array.isArray(s.songs))
+        {
+            s.songs.forEach(item => { if (item?.songName) allSongNames.push(item.songName); });
+        }
+    });
+    currentSetlist.forEach(item => { if (item?.songName) allSongNames.push(item.songName); });
+
+    const songIdentifiers = [...new Set(allSongNames)];
+    if (songIdentifiers.length === 0) return;
 
     if (!navigator.onLine)
     {
@@ -73,12 +168,6 @@ async function prefetchSetlistSongs(organizationId)
 
     const supabaseClient = window.getSupabaseClient();
     if (!supabaseClient) return;
-
-    const songIdentifiers = [...new Set(currentSetlist
-        .map(item => item?.songName)
-        .filter(Boolean))];
-
-    if (songIdentifiers.length === 0) return;
 
     // Always re-fetch all setlist songs when online to ensure fresh cache
     const identifiersToFetch = songIdentifiers;
@@ -113,7 +202,20 @@ async function prefetchSetlistSongs(organizationId)
                 };
                 safeSetItem(getSongCacheKey(orgId, song.song_identifier), JSON.stringify(cachePayload));
 
-                // Ensure setlist display names stay synced with the song database
+                // Ensure display names stay synced across ALL setlists
+                allSetlists.forEach(s =>
+                {
+                    if (!s || !Array.isArray(s.songs)) return;
+                    s.songs.forEach(item =>
+                    {
+                        if (item && item.songName === song.song_identifier && song.display_name && item.displayName !== song.display_name)
+                        {
+                            item.displayName = song.display_name;
+                            setlistDisplayNamesUpdated = true;
+                        }
+                    });
+                });
+
                 currentSetlist.forEach(item =>
                 {
                     if (item && item.songName === song.song_identifier && song.display_name && item.displayName !== song.display_name)
@@ -126,10 +228,11 @@ async function prefetchSetlistSongs(organizationId)
 
             if (setlistDisplayNamesUpdated)
             {
-                safeSetItem(`cachedSetlist_${orgId}`, JSON.stringify(currentSetlist));
+                persistSetlistsCache(orgId);
             }
 
-            // Re-render setlist table to show cached badges
+            // Re-render setlist table and tabs to show cached badges
+            renderDashboardSetlistTabs();
             updateTableOneWithSetlist();
         } catch (e)
         {
@@ -155,29 +258,48 @@ async function loadSetlistFromSupabase(organizationId)
     const supabaseClient = window.getSupabaseClient();
     if (!supabaseClient) return;
 
-    // If no organization is selected, clear the setlist and return
+    // If no organization is selected, clear all setlists and return
     if (!organizationId)
     {
+        allSetlists = [{ label: DEFAULT_SETLIST_LABEL, songs: [] }];
+        activeSetlistLabel = DEFAULT_SETLIST_LABEL;
         currentSetlist = [];
+        renderDashboardSetlistTabs();
         updateTableOneWithSetlist();
         return;
     }
 
     // --- INSTANT CACHE LOAD ---
-    const cacheKey = `cachedSetlist_${organizationId}`;
-    const cachedData = localStorage.getItem(cacheKey);
-    if (cachedData)
+    const allCacheData = localStorage.getItem(getAllSetlistsCacheKey(organizationId));
+    const legacyCacheData = localStorage.getItem(`cachedSetlist_${organizationId}`);
+    if (allCacheData)
     {
         try
         {
-            console.log("Loading setlist from cache...");
-            currentSetlist = JSON.parse(cachedData);
-            updateTableOneWithSetlist(); // Render immediately
+            const parsed = JSON.parse(allCacheData);
+            if (Array.isArray(parsed))
+            {
+                allSetlists = normalizeSetlistsList(parsed);
+                syncActiveSetlist(organizationId);
+                renderDashboardSetlistTabs();
+                updateTableOneWithSetlist();
+            }
+        } catch (e) { console.warn("Invalid cached setlists", e); }
+    } else if (legacyCacheData)
+    {
+        try
+        {
+            const parsedLegacy = JSON.parse(legacyCacheData);
+            allSetlists = normalizeSetlistsList([{ label: DEFAULT_SETLIST_LABEL, songs: parsedLegacy }]);
+            syncActiveSetlist(organizationId);
+            renderDashboardSetlistTabs();
+            updateTableOneWithSetlist();
         } catch (e) { console.warn("Invalid cached setlist", e); }
     }
 
     if (!navigator.onLine)
     {
+        renderDashboardSetlistTabs();
         updateTableOneWithSetlist();
         return;
     }
@@ -187,18 +309,16 @@ async function loadSetlistFromSupabase(organizationId)
         const abortController = new AbortController();
         const timeoutId = setTimeout(() => abortController.abort(), 3000);
 
-        const { data, error } = await supabaseClient.from('setlists').select('songs')
+        const { data, error } = await supabaseClient.from('setlists')
+            .select('label, songs')
             .eq('organization_id', organizationId)
-            .eq('label', setlistLabel).maybeSingle()
             .abortSignal(abortController.signal);
 
         clearTimeout(timeoutId);
 
         if (error) throw error;
-        currentSetlist = (data && data.songs) ? data.songs : [];
-
-        // Update Cache
-        safeSetItem(cacheKey, JSON.stringify(currentSetlist));
+        allSetlists = normalizeSetlistsList(data || []);
+        syncActiveSetlist(organizationId);
 
     } catch (e)
     {
@@ -208,10 +328,11 @@ async function loadSetlistFromSupabase(organizationId)
             console.warn("Setlist fetch timed out. Using cache.");
         } else
         {
-            console.error("Error loading setlist", e);
+            console.error("Error loading setlists", e);
         }
-        // If it timed out or failed offline, don't clear the list if we already have something
     }
+    renderDashboardSetlistTabs();
+    renderModalSetlistSelector();
     updateTableOneWithSetlist();
     await prefetchSetlistSongs(organizationId);
 }
@@ -227,22 +348,31 @@ async function saveSetlistToSupabase()
         return false;
     }
 
+    const existingIdx = allSetlists.findIndex(s => s.label === activeSetlistLabel);
+    const songsCopy = JSON.parse(JSON.stringify(currentSetlist));
+    if (existingIdx >= 0)
+    {
+        allSetlists[existingIdx].songs = songsCopy;
+    } else
+    {
+        allSetlists = normalizeSetlistsList([...allSetlists, { label: activeSetlistLabel, songs: songsCopy }]);
+    }
+
     // --- CRITICAL: Update Cache Immediately ---
-    // If we rely only on the DB save, a refresh before the save completes (or on timeout)
-    // will revert to the old cache.
-    const cacheKey = `cachedSetlist_${organizationId}`;
-    safeSetItem(cacheKey, JSON.stringify(currentSetlist));
+    persistSetlistsCache(organizationId);
 
     try
     {
         const { error } = await supabaseClient.from('setlists').upsert({
             organization_id: organizationId,
-            label: setlistLabel,
+            label: activeSetlistLabel,
             songs: currentSetlist
         }, { onConflict: 'organization_id, label' });
 
         if (error) throw error;
-        console.log('Setlist saved successfully.');
+        console.log('Setlist saved successfully:', activeSetlistLabel);
+        renderDashboardSetlistTabs();
+        renderModalSetlistSelector();
         updateTableOneWithSetlist();
         await prefetchSetlistSongs(organizationId);
         return true;
@@ -254,18 +384,212 @@ async function saveSetlistToSupabase()
     }
 }
 
+function selectSetlist(label, options = {})
+{
+    const { fromModal = false } = options;
+    const orgId = window.activeOrganizationId || localStorage.getItem('activeOrganizationId');
+    const target = allSetlists.find(s => s.label === label);
+    if (!target) return;
+
+    activeSetlistLabel = target.label;
+    currentSetlist = Array.isArray(target.songs)
+        ? JSON.parse(JSON.stringify(target.songs))
+        : [];
+
+    if (orgId)
+    {
+        persistSetlistsCache(orgId);
+    }
+
+    renderDashboardSetlistTabs();
+    updateTableOneWithSetlist();
+
+    if (fromModal)
+    {
+        tempSetlist = JSON.parse(JSON.stringify(currentSetlist));
+        renderModalSetlistSelector();
+        renderSetlistUI();
+    }
+}
+
+async function createSetlist(rawName)
+{
+    const supabaseClient = window.getSupabaseClient();
+    const orgId = window.activeOrganizationId || localStorage.getItem('activeOrganizationId');
+    if (!supabaseClient || !orgId)
+    {
+        return { ok: false, error: 'Please select a church first.' };
+    }
+
+    const cleanName = String(rawName || '').trim().replace(/\s+/g, ' ');
+    if (!cleanName)
+    {
+        return { ok: false, error: 'Please enter a setlist name.' };
+    }
+    if (cleanName.length > 60)
+    {
+        return { ok: false, error: 'Setlist name must be 60 characters or fewer.' };
+    }
+
+    const lower = cleanName.toLowerCase();
+    if (lower === DEFAULT_SETLIST_LABEL || lower === 'this weekend')
+    {
+        return { ok: false, error: 'That name is reserved for the default weekend setlist.' };
+    }
+
+    if (allSetlists.some(s => s.label.toLowerCase() === lower))
+    {
+        return { ok: false, error: `A setlist named "${cleanName}" already exists.` };
+    }
+
+    try
+    {
+        const { error } = await supabaseClient.from('setlists').upsert({
+            organization_id: orgId,
+            label: cleanName,
+            songs: []
+        }, { onConflict: 'organization_id, label' });
+
+        if (error) throw error;
+
+        allSetlists = normalizeSetlistsList([...allSetlists, { label: cleanName, songs: [] }]);
+        selectSetlist(cleanName, { fromModal: true });
+        return { ok: true, label: cleanName };
+    } catch (error)
+    {
+        console.error('Error creating setlist:', error);
+        return { ok: false, error: error.message || 'Failed to create setlist.' };
+    }
+}
+
+async function deleteSetlist(label)
+{
+    if (!label || label === DEFAULT_SETLIST_LABEL)
+    {
+        return { ok: false, error: 'The default "This Weekend" setlist cannot be deleted.' };
+    }
+
+    const supabaseClient = window.getSupabaseClient();
+    const orgId = window.activeOrganizationId || localStorage.getItem('activeOrganizationId');
+    if (!supabaseClient || !orgId)
+    {
+        return { ok: false, error: 'Please select a church first.' };
+    }
+
+    try
+    {
+        const { data, error } = await supabaseClient
+            .from('setlists')
+            .delete()
+            .eq('organization_id', orgId)
+            .eq('label', label)
+            .select();
+
+        if (error) throw error;
+        if (!data || data.length === 0)
+        {
+            return {
+                ok: false,
+                error: 'Could not delete setlist. Run supabase/multi_setlist_rls.sql in Supabase to enable setlist deletion.'
+            };
+        }
+
+        allSetlists = allSetlists.filter(s => s.label !== label);
+        if (allSetlists.length === 0)
+        {
+            allSetlists = [{ label: DEFAULT_SETLIST_LABEL, songs: [] }];
+        }
+        selectSetlist(DEFAULT_SETLIST_LABEL, { fromModal: true });
+        return { ok: true };
+    } catch (error)
+    {
+        console.error('Error deleting setlist:', error);
+        return { ok: false, error: error.message || 'Failed to delete setlist.' };
+    }
+}
+
+function renderDashboardSetlistTabs()
+{
+    const tabsEl = document.getElementById('dashboard-setlist-tabs');
+    if (!tabsEl) return;
+
+    tabsEl.textContent = '';
+
+    if (!Array.isArray(allSetlists) || allSetlists.length <= 1)
+    {
+        tabsEl.style.display = 'none';
+        return;
+    }
+
+    tabsEl.style.display = 'flex';
+    allSetlists.forEach(s =>
+    {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'setlist-tab-btn' + (s.label === activeSetlistLabel ? ' active' : '');
+        btn.dataset.setlistLabel = s.label;
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', s.label === activeSetlistLabel ? 'true' : 'false');
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'setlist-tab-name';
+        nameSpan.textContent = formatSetlistName(s.label);
+
+        const countSpan = document.createElement('span');
+        countSpan.className = 'setlist-tab-count';
+        countSpan.textContent = String(Array.isArray(s.songs) ? s.songs.length : 0);
+
+        btn.appendChild(nameSpan);
+        btn.appendChild(countSpan);
+        tabsEl.appendChild(btn);
+    });
+}
+
+function renderModalSetlistSelector()
+{
+    const dropdown = document.getElementById('setlist-selector-dropdown');
+    const deleteBtn = document.getElementById('delete-setlist-btn');
+
+    if (dropdown)
+    {
+        dropdown.textContent = '';
+        allSetlists.forEach(s =>
+        {
+            const opt = document.createElement('option');
+            opt.value = s.label;
+            const count = Array.isArray(s.songs) ? s.songs.length : 0;
+            opt.textContent = `${formatSetlistName(s.label)} (${count})`;
+            if (s.label === activeSetlistLabel) opt.selected = true;
+            dropdown.appendChild(opt);
+        });
+    }
+
+    if (deleteBtn)
+    {
+        deleteBtn.style.display = activeSetlistLabel === DEFAULT_SETLIST_LABEL ? 'none' : 'inline-flex';
+    }
+}
+
 function updateTableOneWithSetlist()
 {
     const tableOneBody = document.querySelector('#tableone tbody');
+    const captionEl = document.getElementById('tableone-caption');
+    if (captionEl)
+    {
+        captionEl.textContent = `SONG LIST (${formatSetlistName(activeSetlistLabel)})`;
+    }
     if (!tableOneBody) return;
     tableOneBody.innerHTML = '';
     const orgId = window.activeOrganizationId || localStorage.getItem('activeOrganizationId');
     if (!Array.isArray(currentSetlist) || currentSetlist.length === 0)
     {
-        const msg = orgId
-            ? 'Setlist is empty for this weekend.'
+        const row = tableOneBody.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = 3;
+        cell.className = 'text-center';
+        cell.textContent = orgId
+            ? `No songs in "${formatSetlistName(activeSetlistLabel)}" yet.`
             : 'Please select a church to view the setlist.';
-        tableOneBody.innerHTML = `<tr><td colspan="3" class="text-center">${msg}</td></tr>`;
         return;
     }
     currentSetlist.forEach(item =>
@@ -431,7 +755,16 @@ window.setlistModule = {
     prefetchSetlistSongs,
     updateTableOneWithSetlist,
     renderSetlistUI,
+    renderDashboardSetlistTabs,
+    renderModalSetlistSelector,
     addSongToSetlist,
+    selectSetlist,
+    createSetlist,
+    deleteSetlist,
+    formatSetlistName,
+    hasUnsavedChanges,
+    getActiveSetlistLabel: () => activeSetlistLabel,
+    getAllSetlists: () => allSetlists,
     getCurrentSetlist: () => currentSetlist,
     setCurrentSetlist: (newSetlist) => { currentSetlist = newSetlist; },
     initSetlistEdit: () => { tempSetlist = JSON.parse(JSON.stringify(currentSetlist)); },
@@ -439,5 +772,6 @@ window.setlistModule = {
     setTempSetlist: (newSetlist) => { tempSetlist = newSetlist; },
     getSongCacheKey,
     readSongCache,
-    OFFLINE_CACHE_TTL_MS
+    OFFLINE_CACHE_TTL_MS,
+    DEFAULT_SETLIST_LABEL
 };

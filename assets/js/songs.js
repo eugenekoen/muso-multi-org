@@ -343,14 +343,19 @@ async function saveSongChanges()
             renderSongTable();
         }
 
-        // If this song is currently on the setlist, automatically update the setlist and its offline cache
+        // If this song is on any setlist, keep display names and offline cache synced
         if (window.setlistModule && orgId)
         {
             const currentSetlist = window.setlistModule.getCurrentSetlist();
             const isOnSetlist = Array.isArray(currentSetlist) && currentSetlist.some(item => item && item.songName === songIdentifier);
+            const allSetlists = window.setlistModule.getAllSetlists ? window.setlistModule.getAllSetlists() : [];
+            const isOnAnyOtherSetlist = allSetlists.some(s =>
+                s && s.label !== (window.setlistModule.getActiveSetlistLabel && window.setlistModule.getActiveSetlistLabel()) &&
+                Array.isArray(s.songs) && s.songs.some(item => item && item.songName === songIdentifier)
+            );
             if (isOnSetlist)
             {
-                // Update display name in the setlist itself
+                // Update display name in the active setlist itself
                 currentSetlist.forEach(item =>
                 {
                     if (item && item.songName === songIdentifier)
@@ -369,6 +374,9 @@ async function saveSongChanges()
 
                 // Refresh setlist table to update cached badges and display name
                 window.setlistModule.updateTableOneWithSetlist();
+            } else if (isOnAnyOtherSetlist && window.setlistModule.prefetchSetlistSongs)
+            {
+                await window.setlistModule.prefetchSetlistSongs(orgId);
             }
         }
 

@@ -800,8 +800,10 @@
                 <div class="dashboard-content">
                     <!-- Table One (Setlist) -->
                     <div style="margin-bottom: var(--spacing-xl);">
+                        <div id="dashboard-setlist-tabs" class="dashboard-setlist-tabs" role="tablist"
+                            aria-label="Service setlists" style="display: none;"></div>
                         <table id="tableone">
-                            <caption>SONG LIST (This Weekend's Setlist)</caption>
+                            <caption id="tableone-caption">SONG LIST (This Weekend)</caption>
                             <thead>
                                 <tr>
                                     <td>NAME OF SONG</td>
@@ -996,7 +998,34 @@
     <!-- Setlist Modal -->
     <div id="setlist-modal" class="modal" aria-modal="true" role="dialog" aria-labelledby="setlist-modal-title">
         <div class="modal-content">
-            <h2 id="setlist-modal-title">Weekend Setlist Management</h2>
+            <div class="setlist-modal-header">
+                <div class="setlist-modal-title-row">
+                    <h2 id="setlist-modal-title">Setlist Management</h2>
+                    <button type="button" class="close-setlist-modal-btn close-modal-btn"
+                        aria-label="Close setlist management dialog">×</button>
+                </div>
+                <div class="setlist-selector-bar">
+                    <select id="setlist-selector-dropdown" aria-label="Select setlist to manage"></select>
+                    <button type="button" id="new-setlist-btn" class="setlist-action-btn"
+                        title="Create a new service setlist">
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i> New
+                    </button>
+                    <button type="button" id="delete-setlist-btn" class="setlist-delete-btn"
+                        title="Delete this setlist" aria-label="Delete selected setlist" style="display: none;">
+                        <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div id="new-setlist-row" class="new-setlist-row" style="display: none;">
+                    <input type="text" id="new-setlist-name-input"
+                        placeholder="e.g., Youth Service, Good Friday..." maxlength="60"
+                        aria-label="New setlist name">
+                    <div class="new-setlist-row-actions">
+                        <button type="button" id="create-setlist-confirm-btn" class="modal-btn btn-compact">Create</button>
+                        <button type="button" id="create-setlist-cancel-btn" class="modal-btn btn-secondary btn-compact">Cancel</button>
+                    </div>
+                </div>
+                <p id="setlist-modal-msg" class="feedback-msg" role="status"></p>
+            </div>
             <div id="current-setlist-display">
                 <h3>Current Setlist:</h3>
                 <ul id="current-setlist-items" aria-label="Current setlist items">

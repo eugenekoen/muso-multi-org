@@ -6534,3 +6534,450 @@ body.theme-midnight-blue #user-management-modal .delete-user-btn:hover {
         border-bottom: none;
     }
 }
+
+/* ==========================================================================
+   MULTI-SETLIST SWITCHER & SETLIST MODAL REDESIGN (3-Theme Cohesive)
+   ========================================================================== */
+
+/* Dashboard setlist switcher pills (above #tableone) */
+.dashboard-setlist-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 6px;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+}
+
+.dashboard-setlist-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.setlist-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    min-height: 36px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #475569;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.setlist-tab-btn:hover {
+    background: rgba(255, 255, 255, 0.7);
+    color: #0f172a;
+}
+
+.setlist-tab-btn.active {
+    background: #2563eb;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
+}
+
+.setlist-tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(15, 23, 42, 0.08);
+    color: inherit;
+}
+
+.setlist-tab-btn.active .setlist-tab-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+body.theme-dark .dashboard-setlist-tabs {
+    background: #1a1e2e;
+    border-color: #2d334a;
+}
+
+body.theme-dark .setlist-tab-btn {
+    color: #9ca3af;
+}
+
+body.theme-dark .setlist-tab-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #f3f4f6;
+}
+
+body.theme-dark .setlist-tab-btn.active {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+body.theme-dark .setlist-tab-count {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+body.theme-midnight-blue .dashboard-setlist-tabs {
+    background: #091322;
+    border-color: #1e3a5f;
+}
+
+body.theme-midnight-blue .setlist-tab-btn {
+    color: #93c5fd;
+}
+
+body.theme-midnight-blue .setlist-tab-btn:hover {
+    background: rgba(56, 189, 248, 0.12);
+    color: #e0f2fe;
+}
+
+body.theme-midnight-blue .setlist-tab-btn.active {
+    background: #0284c7;
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);
+}
+
+body.theme-midnight-blue .setlist-tab-count {
+    background: rgba(56, 189, 248, 0.16);
+}
+
+/* Setlist Modal Header & Controls */
+#setlist-modal .setlist-modal-header {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+#setlist-modal .setlist-modal-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+#setlist-modal #setlist-modal-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+#setlist-modal .close-setlist-modal-btn {
+    float: none;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    line-height: 1;
+}
+
+#setlist-modal .setlist-selector-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#setlist-modal #setlist-selector-dropdown {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    margin: 0;
+    padding: 0 34px 0 12px;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 8px;
+    appearance: none;
+    background-repeat: no-repeat;
+    background-position: right 12px top 50%;
+    background-size: 11px auto;
+    box-sizing: border-box;
+    cursor: pointer;
+}
+
+#setlist-modal .setlist-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 40px;
+    min-height: 40px;
+    min-width: auto;
+    padding: 0 14px;
+    margin: 0;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    border: 1px solid #2563eb;
+    background: #2563eb;
+    color: #ffffff;
+    box-shadow: none;
+    transition: all 0.18s ease;
+}
+
+#setlist-modal .setlist-action-btn:hover {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+
+#setlist-modal .setlist-delete-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    margin: 0;
+    border-radius: 8px;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    cursor: pointer;
+    flex-shrink: 0;
+    box-shadow: none;
+    transition: all 0.18s ease;
+}
+
+#setlist-modal .setlist-delete-btn:hover {
+    background: #ef4444;
+    color: #ffffff;
+    border-color: #ef4444;
+}
+
+#setlist-modal .new-setlist-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 10px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+}
+
+#setlist-modal #new-setlist-name-input {
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    margin: 0;
+    padding: 0 12px;
+    font-size: 14px;
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+
+#setlist-modal .new-setlist-row-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+#setlist-modal .new-setlist-row-actions .modal-btn {
+    width: auto;
+    min-height: 38px;
+    padding: 0 14px;
+    margin: 0;
+    font-size: 13px;
+}
+
+#setlist-modal #setlist-modal-msg {
+    margin: 0;
+    min-height: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#setlist-modal #setlist-modal-msg:empty {
+    display: none;
+}
+
+/* Light theme modal chrome */
+#setlist-modal .modal-content {
+    background: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
+    border-top: 4px solid #2563eb;
+}
+
+#setlist-modal #setlist-modal-title {
+    color: #0f172a;
+}
+
+#setlist-modal .close-setlist-modal-btn {
+    color: #64748b;
+}
+
+#setlist-modal .close-setlist-modal-btn:hover {
+    color: #0f172a;
+    background: #e2e8f0;
+}
+
+#setlist-modal #setlist-selector-dropdown {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%232563EB%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+}
+
+#setlist-modal #setlist-selector-dropdown option {
+    background: #ffffff;
+    color: #0f172a;
+}
+
+/* Dark theme modal chrome */
+body.theme-dark #setlist-modal .modal-content {
+    background: #12151f;
+    color: #f3f4f6;
+    border: 1px solid #2a2f45;
+    border-top: 4px solid #60a5fa;
+}
+
+body.theme-dark #setlist-modal #setlist-modal-title {
+    color: #f3f4f6;
+}
+
+body.theme-dark #setlist-modal .close-setlist-modal-btn {
+    color: #9ca3af;
+}
+
+body.theme-dark #setlist-modal .close-setlist-modal-btn:hover {
+    color: #f3f4f6;
+    background: #1f2436;
+}
+
+body.theme-dark #setlist-modal #setlist-selector-dropdown {
+    background-color: #1a1e2e;
+    color: #f3f4f6;
+    border: 1px solid #374151;
+    background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2360A5FA%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+}
+
+body.theme-dark #setlist-modal #setlist-selector-dropdown option {
+    background: #1a1e2e;
+    color: #f3f4f6;
+}
+
+body.theme-dark #setlist-modal .new-setlist-row {
+    background: #1a1e2e;
+    border-color: #2d334a;
+}
+
+body.theme-dark #setlist-modal .setlist-delete-btn {
+    color: #f87171;
+}
+
+body.theme-dark #setlist-modal .setlist-delete-btn:hover {
+    background: #ef4444;
+    color: #ffffff;
+}
+
+/* Midnight Blue theme modal chrome */
+body.theme-midnight-blue #setlist-modal .modal-content {
+    background: #0c1929;
+    color: #e0f2fe;
+    border: 1px solid #1e3a5f;
+    border-top: 4px solid #38bdf8;
+}
+
+body.theme-midnight-blue #setlist-modal #setlist-modal-title {
+    color: #e0f2fe;
+}
+
+body.theme-midnight-blue #setlist-modal .close-setlist-modal-btn {
+    color: #7dd3fc;
+}
+
+body.theme-midnight-blue #setlist-modal .close-setlist-modal-btn:hover {
+    color: #e0f2fe;
+    background: #13243e;
+}
+
+body.theme-midnight-blue #setlist-modal #setlist-selector-dropdown {
+    background-color: #13243e;
+    color: #e0f2fe;
+    border: 1px solid #1e3a5f;
+    background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2338BDF8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+}
+
+body.theme-midnight-blue #setlist-modal #setlist-selector-dropdown option {
+    background: #13243e;
+    color: #e0f2fe;
+}
+
+body.theme-midnight-blue #setlist-modal .setlist-action-btn {
+    background: #0284c7;
+    border-color: #0284c7;
+}
+
+body.theme-midnight-blue #setlist-modal .setlist-action-btn:hover {
+    background: #0369a1;
+    border-color: #0369a1;
+}
+
+body.theme-midnight-blue #setlist-modal .new-setlist-row {
+    background: #13243e;
+    border-color: #1e3a5f;
+}
+
+body.theme-midnight-blue #setlist-modal .setlist-delete-btn {
+    color: #f87171;
+}
+
+body.theme-midnight-blue #setlist-modal .setlist-delete-btn:hover {
+    background: #ef4444;
+    color: #ffffff;
+}
+
+@media (max-width: 600px) {
+    #setlist-modal {
+        padding: 8px 4px;
+    }
+
+    #setlist-modal .modal-content {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        margin: 0 auto;
+        padding: 14px 10px;
+        border-radius: 12px;
+        max-height: 94vh;
+    }
+
+    #setlist-modal .new-setlist-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    #setlist-modal .new-setlist-row-actions {
+        display: flex;
+        width: 100%;
+    }
+
+    #setlist-modal .new-setlist-row-actions .modal-btn {
+        flex: 1;
+    }
+}
