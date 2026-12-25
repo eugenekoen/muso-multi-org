@@ -167,28 +167,14 @@ document.addEventListener('DOMContentLoaded', () =>
         const activeKeyLabel = document.getElementById('demo-active-key-label');
         if (!mount) return;
 
-        let lines = (rawChart || '').split('\n');
-        let startKey = fallbackKey || 'G';
-        let contentStartIndex = 0;
+        const detected = window.musoTransposer
+            ? window.musoTransposer.detectSongKey(rawChart)
+            : { key: fallbackKey || 'G', contentStartIndex: 0, detected: false };
 
-        for (let i = 0; i < lines.length; i++)
-        {
-            const trimmed = lines[i].trim();
-            if (trimmed !== '')
-            {
-                if (/^[A-G][b#]?m?$/.test(trimmed))
-                {
-                    startKey = trimmed;
-                    contentStartIndex = i + 1;
-                } else
-                {
-                    contentStartIndex = i;
-                }
-                break;
-            }
-        }
+        const lines = String(rawChart || '').split(/\r?\n/);
+        const startKey = detected.detected ? detected.key : (fallbackKey || 'G');
+        const cleanBody = lines.slice(detected.contentStartIndex).join('\n');
 
-        const cleanBody = lines.slice(contentStartIndex).join('\n');
         mount.innerHTML = '';
         const pre = document.createElement('pre');
         pre.id = 'demo-song-pre';
@@ -198,12 +184,14 @@ document.addEventListener('DOMContentLoaded', () =>
 
         if (activeKeyLabel) activeKeyLabel.textContent = startKey;
 
-        if (window.jQuery && typeof window.jQuery.fn.transpose === 'function')
+        if (window.musoTransposer)
         {
-            window.jQuery('#demo-song-pre').transpose();
-            window.jQuery('#demo-transposer-mount .transpose-keys a').on('click', function ()
-            {
-                if (activeKeyLabel) activeKeyLabel.textContent = window.jQuery(this).text().trim();
+            window.musoTransposer.init(pre, {
+                key: startKey,
+                onKeyChange: (newKeyName) =>
+                {
+                    if (activeKeyLabel) activeKeyLabel.textContent = newKeyName;
+                }
             });
         }
     }
@@ -352,22 +340,53 @@ document.addEventListener('DOMContentLoaded', () =>
 
     logoutBtn.addEventListener('click', async () =>
     {
-        // 1. Instant Feedback
-        // 1. Instant Feedback & Clear Local State
+        // 1. Instant visual feedback
         logoutBtn.textContent = 'Logging out...';
         logoutBtn.disabled = true;
 
-        const supabaseClient = window.getSupabaseClient();
+        // 2. Sign out from Supabase FIRST (with 3s timeout so offline logout never hangs)
+        let signOutError = null;
+        try
+        {
+            const result = await Promise.race([
+                window.authModule.signOut(),
+                new Promise(resolve => setTimeout(() => resolve({ timedOut: true }), 3000))
+            ]);
+            if (result && result.error) signOutError = result.error;
+        } catch (err)
+        {
+            signOutError = err;
+            console.error('Error during signOut:', err);
+        }
 
-        // --- MOVED UP: Clear UI Immediately ---
-        // 2. Clear Local State & UI Immediately (preserve theme preferences)
-        const savedTheme = localStorage.getItem('muso-theme');
-        const savedSongTheme = localStorage.getItem('muso-song-theme');
-        localStorage.clear(); // FULL CLEAR as requested
-        if (savedTheme) localStorage.setItem('muso-theme', savedTheme);
-        if (savedSongTheme) localStorage.setItem('muso-song-theme', savedSongTheme);
+        // 3. Clear app-scoped localStorage keys (preserve theme preferences)
+        const preservedKeys = new Set(['muso-theme', 'muso-song-theme']);
+        try
+        {
+            const keysToRemove = [];
+            for (let i = 0; i < localStorage.length; i++)
+            {
+                const k = localStorage.key(i);
+                if (!k || preservedKeys.has(k)) continue;
+                if (
+                    k === 'activeOrganizationId' ||
+                    k === 'cachedAuthUser' ||
+                    k.startsWith('cached') ||
+                    k.startsWith('sb-') ||
+                    k.startsWith('supabase')
+                )
+                {
+                    keysToRemove.push(k);
+                }
+            }
+            keysToRemove.forEach(k => localStorage.removeItem(k));
+        } catch (err)
+        {
+            console.warn('Error clearing app storage keys:', err);
+        }
         window.activeOrganizationId = null;
 
+        // 4. Clear UI state cleanly
         try
         {
             window.authModule.updateAuthState(null);
@@ -376,41 +395,29 @@ document.addEventListener('DOMContentLoaded', () =>
                 window.organizationModule.clearOrganizationState();
             }
 
-            // Ensure primary buttons visibility matches logged-out state
-            const loginModalBtn = document.getElementById('login-modal-btn');
-            const signupModalBtn = document.getElementById('signup-modal-btn');
-            const switchChurchBtn = document.getElementById('switch-church-btn');
-            const manageSetlistBtn = document.getElementById('manage-setlist-btn');
-            const addSongBtnTrigger = document.getElementById('add-song-btn');
-            const userManagementBtn = document.getElementById('user-management-btn');
+            const loginModalBtnEl = document.getElementById('login-modal-btn');
+            const signupModalBtnEl = document.getElementById('signup-modal-btn');
+            const switchChurchBtnEl = document.getElementById('switch-church-btn');
+            const manageSetlistBtnEl = document.getElementById('manage-setlist-btn');
+            const addSongBtnEl = document.getElementById('add-song-btn');
+            const searchOnlineBtnEl = document.getElementById('search-online-btn');
+            const userManagementBtnEl = document.getElementById('user-management-btn');
             const logoutBtnEl = document.getElementById('logout-btn');
 
-            if (loginModalBtn) loginModalBtn.style.display = 'inline-block';
-            if (signupModalBtn) signupModalBtn.style.display = 'inline-block';
-            if (switchChurchBtn) switchChurchBtn.style.display = 'none';
-            if (manageSetlistBtn) manageSetlistBtn.style.display = 'none';
-            if (addSongBtnTrigger) addSongBtnTrigger.style.display = 'none';
-            if (searchOnlineBtnTrigger) searchOnlineBtnTrigger.style.display = 'none';
-            if (userManagementBtn) userManagementBtn.style.display = 'none';
+            if (loginModalBtnEl) loginModalBtnEl.style.display = 'inline-block';
+            if (signupModalBtnEl) signupModalBtnEl.style.display = 'inline-block';
+            if (switchChurchBtnEl) switchChurchBtnEl.style.display = 'none';
+            if (manageSetlistBtnEl) manageSetlistBtnEl.style.display = 'none';
+            if (addSongBtnEl) addSongBtnEl.style.display = 'none';
+            if (searchOnlineBtnEl) searchOnlineBtnEl.style.display = 'none';
+            if (userManagementBtnEl) userManagementBtnEl.style.display = 'none';
             if (logoutBtnEl) logoutBtnEl.style.display = 'none';
         } catch (err)
         {
             console.error('Error updating UI after signOut:', err);
         }
 
-        // 3. Trigger Sign Out (Backend) - Wait for it but UI is already clear
-        let signOutError = null;
-        try
-        {
-            const result = await window.authModule.signOut();
-            if (result && result.error) signOutError = result.error;
-        } catch (err)
-        {
-            signOutError = err;
-            console.error('Error during signOut:', err);
-        }
-
-        // 4. Restore button state (Optional, since button is usually hidden now)
+        // 5. Restore button state
         logoutBtn.disabled = false;
         logoutBtn.textContent = 'Logout';
 
@@ -748,13 +755,62 @@ document.addEventListener('DOMContentLoaded', () =>
     {
         currentSetlistItemsUl.addEventListener('click', (event) =>
         {
-            if (event.target.classList.contains('remove-song-btn'))
+            const removeBtn = event.target.closest('.remove-song-btn');
+            if (removeBtn)
             {
-                const indexToRemove = parseInt(event.target.dataset.index, 10);
+                const indexToRemove = parseInt(removeBtn.dataset.index, 10);
+                if (!Number.isNaN(indexToRemove))
+                {
+                    let tempSetlist = window.setlistModule.getTempSetlist();
+                    tempSetlist.splice(indexToRemove, 1);
+                    window.setlistModule.setTempSetlist(tempSetlist);
+                    window.setlistModule.renderSetlistUI();
+                }
+                return;
+            }
+
+            const moveUpBtn = event.target.closest('.move-up-btn');
+            if (moveUpBtn)
+            {
+                const index = parseInt(moveUpBtn.dataset.index, 10);
                 let tempSetlist = window.setlistModule.getTempSetlist();
-                tempSetlist.splice(indexToRemove, 1);
+                if (!Number.isNaN(index) && index > 0 && index < tempSetlist.length)
+                {
+                    const moved = tempSetlist[index];
+                    tempSetlist[index] = tempSetlist[index - 1];
+                    tempSetlist[index - 1] = moved;
+                    window.setlistModule.setTempSetlist(tempSetlist);
+                    window.setlistModule.renderSetlistUI();
+                }
+                return;
+            }
+
+            const moveDownBtn = event.target.closest('.move-down-btn');
+            if (moveDownBtn)
+            {
+                const index = parseInt(moveDownBtn.dataset.index, 10);
+                let tempSetlist = window.setlistModule.getTempSetlist();
+                if (!Number.isNaN(index) && index >= 0 && index < tempSetlist.length - 1)
+                {
+                    const moved = tempSetlist[index];
+                    tempSetlist[index] = tempSetlist[index + 1];
+                    tempSetlist[index + 1] = moved;
+                    window.setlistModule.setTempSetlist(tempSetlist);
+                    window.setlistModule.renderSetlistUI();
+                }
+            }
+        });
+
+        currentSetlistItemsUl.addEventListener('change', (event) =>
+        {
+            const keySelect = event.target.closest('.setlist-item-key-select');
+            if (!keySelect) return;
+            const index = parseInt(keySelect.dataset.index, 10);
+            let tempSetlist = window.setlistModule.getTempSetlist();
+            if (!Number.isNaN(index) && tempSetlist[index])
+            {
+                tempSetlist[index].key = event.target.value;
                 window.setlistModule.setTempSetlist(tempSetlist);
-                window.setlistModule.renderSetlistUI();
             }
         });
 
@@ -912,7 +968,7 @@ document.addEventListener('DOMContentLoaded', () =>
                 return;
             }
 
-            if (currentUserRole !== 'Admin')
+            if (!window.authModule || !window.authModule.canManageUsers())
             {
                 window.uiModule.showUserManagementMessage('Only admins can remove users.', true);
                 return;
@@ -1218,9 +1274,9 @@ document.addEventListener('DOMContentLoaded', () =>
                 // Show login modal
                 loginModal.style.display = 'block';
                 // Show a success message
-                loginMsg.textContent = 'Email confirmed! Please log in with your credentials.';
-                loginMsg.style.color = 'green';
-                loginMsg.classList.add('success');
+                loginErrorMsg.textContent = 'Email confirmed! Please log in with your credentials.';
+                loginErrorMsg.style.color = 'green';
+                loginErrorMsg.classList.add('success');
                 return; // Don't proceed with normal sign-in flow
             }
         }
@@ -1299,57 +1355,135 @@ document.addEventListener('DOMContentLoaded', () =>
         }
     });
 
-    // Enforce 50-character line length limit on all chords and lyrics textareas
-    const songTextareas = [
-        document.getElementById('edit-song-textarea'),
-        document.getElementById('edit-song-lyrics-textarea'),
-        document.getElementById('new-song-chords'),
-        document.getElementById('new-song-lyrics')
-    ];
+    // --- SONG AUTHORING UX: Soft line-length hint, auto-slugify, Extract Lyrics, Live Preview ---
+    function updateLineLengthHint(textareaEl, hintEl)
+    {
+        if (!textareaEl || !hintEl) return;
+        const lines = (textareaEl.value || '').split(/\r?\n/);
+        let longLineCount = 0;
+        for (let i = 0; i < lines.length; i++)
+        {
+            if (lines[i].length > 50) longLineCount++;
+        }
+        if (longLineCount === 0)
+        {
+            hintEl.textContent = '';
+        } else if (longLineCount === 1)
+        {
+            hintEl.textContent = '1 line > 50 chars (may wrap on narrow phones)';
+        } else
+        {
+            hintEl.textContent = `${longLineCount} lines > 50 chars (may wrap on narrow phones)`;
+        }
+    }
 
-    songTextareas.forEach(textarea => {
-        if (!textarea) return;
+    function renderEditorChartPreview(chordsTextarea, previewBox)
+    {
+        if (!chordsTextarea || !previewBox || !window.musoTransposer) return;
+        const pre = previewBox.querySelector('pre');
+        if (!pre) return;
 
-        textarea.addEventListener('input', function() {
-            const maxCharsPerLine = 50;
-            const selectionStart = this.selectionStart;
-            const selectionEnd = this.selectionEnd;
-            const originalValue = this.value;
-            const lines = originalValue.split('\n');
-            let modified = false;
-            const newLines = [];
-            
-            let cursorShift = 0;
-            let currentOriginalPos = 0;
+        const raw = chordsTextarea.value || '';
+        const detected = window.musoTransposer.detectSongKey(raw);
+        const lines = raw.split(/\r?\n/);
+        pre.textContent = lines.slice(detected.contentStartIndex).join('\n');
+        pre.setAttribute('data-key', detected.key);
+        window.musoTransposer.init(pre, { key: detected.key });
+    }
 
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i];
-                if (line.length > maxCharsPerLine) {
-                    modified = true;
-                    const chunks = [];
-                    for (let j = 0; j < line.length; j += maxCharsPerLine) {
-                        chunks.push(line.substring(j, j + maxCharsPerLine));
-                    }
-                    
-                    newLines.push(...chunks);
-                    
-                    const cursorInLine = selectionStart - currentOriginalPos;
-                    if (cursorInLine > 0) {
-                        const boundaryCrosses = Math.floor((cursorInLine - 1) / maxCharsPerLine);
-                        if (boundaryCrosses > 0) {
-                            cursorShift += boundaryCrosses;
-                        }
-                    }
-                } else {
-                    newLines.push(line);
+    function wireSongEditorUX(config)
+    {
+        const chordsTextarea = document.getElementById(config.chordsId);
+        const lyricsTextarea = document.getElementById(config.lyricsId);
+        const hintEl = document.getElementById(config.hintId);
+        const extractBtn = document.getElementById(config.extractBtnId);
+        const previewBtn = document.getElementById(config.previewBtnId);
+        const previewBox = document.getElementById(config.previewBoxId);
+
+        if (chordsTextarea)
+        {
+            chordsTextarea.addEventListener('input', () =>
+            {
+                updateLineLengthHint(chordsTextarea, hintEl);
+                if (previewBox && previewBox.style.display !== 'none')
+                {
+                    renderEditorChartPreview(chordsTextarea, previewBox);
                 }
-                currentOriginalPos += line.length + 1;
-            }
-            
-            if (modified) {
-                this.value = newLines.join('\n');
-                this.setSelectionRange(selectionStart + cursorShift, selectionEnd + cursorShift);
+            });
+            updateLineLengthHint(chordsTextarea, hintEl);
+        }
+
+        if (extractBtn && chordsTextarea && lyricsTextarea)
+        {
+            extractBtn.addEventListener('click', () =>
+            {
+                if (!window.musoTransposer) return;
+                if (lyricsTextarea.value.trim() && !confirm('Replace existing lyrics with lyrics extracted from chords?'))
+                {
+                    return;
+                }
+                const extracted = window.musoTransposer.extractLyricsFromChords(chordsTextarea.value);
+                lyricsTextarea.value = extracted;
+                lyricsTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+        }
+
+        if (previewBtn && chordsTextarea && previewBox)
+        {
+            previewBtn.addEventListener('click', () =>
+            {
+                const isHidden = previewBox.style.display === 'none' || !previewBox.style.display;
+                if (isHidden)
+                {
+                    previewBox.style.display = 'block';
+                    previewBtn.setAttribute('aria-expanded', 'true');
+                    previewBtn.innerHTML = '<i class="fa-solid fa-eye-slash"></i> Hide Preview';
+                    renderEditorChartPreview(chordsTextarea, previewBox);
+                } else
+                {
+                    previewBox.style.display = 'none';
+                    previewBtn.setAttribute('aria-expanded', 'false');
+                    previewBtn.innerHTML = '<i class="fa-solid fa-eye"></i> Preview Chart';
+                }
+            });
+        }
+    }
+
+    wireSongEditorUX({
+        chordsId: 'new-song-chords',
+        lyricsId: 'new-song-lyrics',
+        hintId: 'add-chords-line-hint',
+        extractBtnId: 'add-extract-lyrics-btn',
+        previewBtnId: 'add-preview-toggle-btn',
+        previewBoxId: 'add-song-preview-box'
+    });
+
+    wireSongEditorUX({
+        chordsId: 'edit-song-textarea',
+        lyricsId: 'edit-song-lyrics-textarea',
+        hintId: 'edit-chords-line-hint',
+        extractBtnId: 'edit-extract-lyrics-btn',
+        previewBtnId: 'edit-preview-toggle-btn',
+        previewBoxId: 'edit-song-preview-box'
+    });
+
+    // Auto-slugify Add Song title into identifier unless manually edited
+    const newSongDisplayNameInput = document.getElementById('new-song-display-name');
+    const newSongIdentifierInput = document.getElementById('new-song-identifier');
+    if (newSongDisplayNameInput && newSongIdentifierInput)
+    {
+        newSongIdentifierInput.addEventListener('input', () =>
+        {
+            newSongIdentifierInput.dataset.manualEdit = 'true';
+        });
+
+        newSongDisplayNameInput.addEventListener('input', () =>
+        {
+            if (newSongIdentifierInput.dataset.manualEdit === 'true') return;
+            if (typeof window.slugifySongTitle === 'function')
+            {
+                newSongIdentifierInput.value = window.slugifySongTitle(newSongDisplayNameInput.value);
             }
         });
-    });
+    }
 });

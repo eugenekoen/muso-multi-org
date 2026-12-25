@@ -104,12 +104,9 @@
         href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=JetBrains+Mono:wght@400;500;700&display=swap"
         rel="stylesheet">
 
-    <!-- Scripts -->
-    <script type="text/javascript" src="./assets/jquery/jquery.min.js"></script>
-    <script type="text/javascript" src="./assets/jquery/jquery.transposer.js"></script>
-
     <!-- Modular JavaScript -->
     <script type="text/javascript" src="./assets/js/supabaseClient.js"></script>
+    <script type="text/javascript" src="./assets/js/utils.js"></script>
     <script type="text/javascript" src="./assets/js/auth.js"></script>
     <script type="text/javascript" src="./assets/js/songs.js"></script>
     <script type="text/javascript" src="./assets/js/setlist.js"></script>
@@ -117,7 +114,8 @@
     <script type="text/javascript" src="./assets/js/organization.js"></script>
     <script type="text/javascript" src="./assets/js/keyManager.js"></script>
     <script type="text/javascript" src="./assets/js/preferences.js"></script>
-    <script type="text/javascript" src="./assets/js/schedule.js?v=1.2"></script>
+    <script type="text/javascript" src="./assets/js/schedule.js"></script>
+    <script type="text/javascript" src="./assets/js/transposer.js"></script>
     <script type="text/javascript" src="./assets/js/init.js"></script>
     <style>
         /* Key Manager Specific Styles */
@@ -489,8 +487,7 @@
                     <span class="user-org-name" id="nav-org-name">Loading...</span>
                     <span class="user-role" id="nav-user-role">Member</span>
                 </div>
-                <button id="user-preferences-btn" class="nav-gear-btn" title="User Preferences" style="display: none;"
-                    onclick="window.preferencesModule && window.preferencesModule.openPreferencesModal()">
+                <button id="user-preferences-btn" class="nav-gear-btn" title="User Preferences" style="display: none;">
                     <i class="fa-solid fa-gear"></i>
                 </button>
             </div>
@@ -856,31 +853,16 @@
         </div>
     </div>
 
-    <!-- OLD buttons container - hidden but kept for any legacy code -->
+    <!-- Auth trigger buttons container (hidden; triggered by landing hero buttons) -->
     <div id="setlist-management-container" style="display: none;">
         <button id="signup-modal-btn" aria-label="Open sign up dialog">Sign Up</button>
         <button id="login-modal-btn" aria-label="Open login dialog">Login</button>
-        <button id="switch-church-btn" style="display: none;" aria-label="Switch or Join Church">Switch/Join
-            Church</button>
-        <button id="manage-setlist-btn" style="display: none;" aria-label="Manage weekend setlist">Manage
-            Setlist</button>
-        <button id="add-song-btn" style="display: none;" aria-label="Add a new song to database">Add New Song</button>
-        <button id="search-online-btn" style="display: none;" aria-label="Search songs from other organizations">Search
-            Online</button>
-        <button id="user-management-btn" style="display: none;" aria-label="Manage user roles and permissions">User
-            Management</button>
-        <button id="key-manager-btn" style="display: none;" aria-label="Manage organizations and signup codes">Key
-            Manager</button>
-        <button id="schedule-manager-btn" style="display: none;" aria-label="Manage team schedules">Schedule
-            Manager</button>
-        <button id="view-schedule-btn" style="display: none;" aria-label="View service schedules">View Schedule</button>
-        <button id="logout-btn" style="display: none;" aria-label="Log out of account">Logout</button>
     </div>
 
     <!-- New Sign Up Modal -->
     <div id="signup-modal" class="modal" aria-modal="true" role="dialog" aria-labelledby="signup-modal-title">
         <div class="modal-content">
-            <span class="close-signup-modal-btn close-modal-btn" aria-label="Close sign up dialog">×</span>
+            <button type="button" class="close-signup-modal-btn close-modal-btn" aria-label="Close sign up dialog">×</button>
             <h2 id="signup-modal-title">Create an Account</h2>
             <div><label for="signup-name">Full Name:</label><input type="text" id="signup-name" placeholder="John Doe"
                     aria-required="true">
@@ -899,7 +881,7 @@
     <!-- Organization Modal -->
     <div id="organization-modal" class="modal">
         <div class="modal-content">
-            <span class="close-modal-btn" id="close-org-modal-btn">&times;</span>
+            <button type="button" class="close-modal-btn" id="close-org-modal-btn" aria-label="Close churches dialog">&times;</button>
             <h2>Your Churches</h2>
             <p>Select a church to load its song database and setlists.</p>
 
@@ -925,9 +907,9 @@
     <!-- Disabled Organization Modal -->
     <div id="disabled-org-modal" class="modal" aria-modal="true" role="dialog" aria-labelledby="disabled-org-title">
         <div class="modal-content" style="text-align: center; max-width: 500px;">
-            <span class="close-modal-btn"
+            <button type="button" class="close-modal-btn"
                 onclick="document.getElementById('disabled-org-modal').style.display = 'none';"
-                style="cursor: pointer;">&times;</span>
+                aria-label="Close organization unavailable dialog">&times;</button>
             <h2 id="disabled-org-title">Organization Unavailable</h2>
             <div style="margin: 20px 0;">
                 <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="#f44336" stroke-width="2"
@@ -957,7 +939,7 @@
     <!-- Login Modal -->
     <div id="login-modal" class="modal" aria-modal="true" role="dialog" aria-labelledby="login-modal-title">
         <div class="modal-content">
-            <span class="close-login-modal-btn close-modal-btn" aria-label="Close login dialog">×</span>
+            <button type="button" class="close-login-modal-btn close-modal-btn" aria-label="Close login dialog">×</button>
             <h2 id="login-modal-title">Login</h2>
             <div><label for="login-email">Email:</label><input type="email" id="login-email"
                     placeholder="you@example.com" aria-required="true"></div>
@@ -980,8 +962,8 @@
     <div id="forgot-password-modal" class="modal" aria-modal="true" role="dialog"
         aria-labelledby="forgot-password-title">
         <div class="modal-content">
-            <span class="close-forgot-password-modal-btn close-modal-btn"
-                aria-label="Close forgot password dialog">×</span>
+            <button type="button" class="close-forgot-password-modal-btn close-modal-btn"
+                aria-label="Close forgot password dialog">×</button>
             <h2 id="forgot-password-title">Reset Password</h2>
             <p>Enter your email address and we'll send you a link to reset your password.</p>
             <div>
@@ -1044,7 +1026,7 @@
                         <option value="Eb">Eb</option>
                         <option value="E">E</option>
                         <option value="F">F</option>
-                        <option value="Gb">Gb</option>
+                        <option value="F#">F#</option>
                         <option value="G">G</option>
                         <option value="Ab">Ab</option>
                         <option value="A">A</option>
@@ -1064,8 +1046,8 @@
     <!-- User Management Modal -->
     <div id="user-management-modal" class="modal" aria-modal="true" role="dialog" aria-labelledby="user-mgmt-title">
         <div class="modal-content large">
-            <span class="close-user-management-modal-btn close-modal-btn"
-                aria-label="Close user management dialog">×</span>
+            <button type="button" class="close-user-management-modal-btn close-modal-btn"
+                aria-label="Close user management dialog">×</button>
             <h2 id="user-mgmt-title">User Management</h2>
             <p id="user-management-msg" class="feedback-msg" role="status"></p>
             <!-- Note: The "Add User" section has been removed as users now sign themselves up. -->
@@ -1093,16 +1075,30 @@
     <!-- Edit Song Modal -->
     <div id="edit-song-modal" class="modal" aria-modal="true" role="dialog" aria-labelledby="edit-song-title">
         <div class="modal-content">
-            <span class="close-edit-modal-btn close-modal-btn" aria-label="Close edit song dialog">×</span>
+            <button type="button" class="close-edit-modal-btn close-modal-btn" aria-label="Close edit song dialog">×</button>
             <h2 id="edit-song-title">Edit Song</h2>
             <div style="margin-bottom: 15px;">
                 <label for="edit-song-display-name">Song Title:</label>
                 <input type="text" id="edit-song-display-name" placeholder="e.g., What A Beautiful Name"
                     aria-required="true">
             </div>
+            <div class="song-editor-toolbar">
+                <button type="button" id="edit-extract-lyrics-btn" class="modal-btn btn-secondary btn-compact">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Extract Lyrics
+                </button>
+                <button type="button" id="edit-preview-toggle-btn" class="modal-btn btn-secondary btn-compact" aria-expanded="false">
+                    <i class="fa-solid fa-eye"></i> Preview Chart
+                </button>
+            </div>
+            <div id="edit-song-preview-box" class="song-preview-box" style="display: none;" aria-live="polite">
+                <pre id="edit-song-preview-pre"></pre>
+            </div>
             <div class="textarea-row">
                 <div>
-                    <label for="edit-song-textarea">Chords:</label>
+                    <div class="textarea-label-row">
+                        <label for="edit-song-textarea">Chords:</label>
+                        <span id="edit-chords-line-hint" class="line-length-hint" aria-live="polite"></span>
+                    </div>
                     <textarea id="edit-song-textarea" aria-label="Edit song chords"></textarea>
                 </div>
                 <div>
@@ -1130,7 +1126,7 @@
     <!-- Add Song Modal -->
     <div id="add-song-modal" class="modal" aria-modal="true" role="dialog" aria-labelledby="add-song-title">
         <div class="modal-content">
-            <span class="close-add-modal-btn close-modal-btn" aria-label="Close add song dialog">×</span>
+            <button type="button" class="close-add-modal-btn close-modal-btn" aria-label="Close add song dialog">×</button>
             <h2 id="add-song-title">Add a New Song</h2>
 
             <div>
@@ -1142,15 +1138,30 @@
             <div>
                 <label for="new-song-identifier">File Identifier:</label>
                 <input type="text" id="new-song-identifier" placeholder="e.g., what-a-beautiful-name"
-                    aria-required="true" aria-describedby="identifier-help">
-                <p style="font-size: 12px; color: #666; margin-top: -10px;" id="identifier-help">(Required. Use
-                    lowercase letters and
-                    hyphens-for-spaces only).</p>
+                    data-manual-edit="false" aria-required="true" aria-describedby="identifier-help">
+                <p style="font-size: 12px; color: #666; margin-top: -10px;" id="identifier-help">(Auto-generated from title. Use
+                    lowercase letters and hyphens-for-spaces only).</p>
+            </div>
+
+            <div class="song-editor-toolbar">
+                <button type="button" id="add-extract-lyrics-btn" class="modal-btn btn-secondary btn-compact">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Extract Lyrics
+                </button>
+                <button type="button" id="add-preview-toggle-btn" class="modal-btn btn-secondary btn-compact" aria-expanded="false">
+                    <i class="fa-solid fa-eye"></i> Preview Chart
+                </button>
+            </div>
+
+            <div id="add-song-preview-box" class="song-preview-box" style="display: none;" aria-live="polite">
+                <pre id="add-song-preview-pre"></pre>
             </div>
 
             <div class="textarea-row">
                 <div>
-                    <label for="new-song-chords">Chords:</label>
+                    <div class="textarea-label-row">
+                        <label for="new-song-chords">Chords:</label>
+                        <span id="add-chords-line-hint" class="line-length-hint" aria-live="polite"></span>
+                    </div>
                     <textarea id="new-song-chords" aria-label="Enter song chords"></textarea>
                 </div>
 
@@ -1183,7 +1194,7 @@
     <!-- Key Manager Modal -->
     <div id="key-manager-modal" class="modal" aria-modal="true" role="dialog" aria-labelledby="key-manager-title">
         <div class="modal-content large">
-            <span class="close-key-manager-modal-btn close-modal-btn" aria-label="Close Key Manager dialog">×</span>
+            <button type="button" class="close-key-manager-modal-btn close-modal-btn" aria-label="Close Key Manager dialog">×</button>
             <h2 id="key-manager-title">Key Manager (Master Admin)</h2>
             <p id="key-manager-msg" class="feedback-msg" role="status"></p>
 
@@ -1231,8 +1242,8 @@
     <div id="user-preferences-modal" class="modal" aria-modal="true" role="dialog"
         aria-labelledby="user-preferences-title">
         <div class="modal-content prefs-modal">
-            <span class="close-user-preferences-modal-btn close-modal-btn"
-                aria-label="Close User Preferences dialog">&times;</span>
+            <button type="button" class="close-user-preferences-modal-btn close-modal-btn"
+                aria-label="Close User Preferences dialog">&times;</button>
             <h2 id="user-preferences-title"><i class="fa-solid fa-sliders"
                     style="margin-right: 10px; color: var(--primary);"></i>User Preferences</h2>
             <p id="user-preferences-msg" class="feedback-msg" role="status"></p>
@@ -1394,11 +1405,18 @@
     <!-- Search Online Modal -->
     <div id="search-online-modal" class="modal" aria-modal="true" role="dialog" aria-labelledby="search-online-title">
         <div class="modal-content large">
-            <span class="close-search-online-modal-btn close-modal-btn" aria-label="Close Search Online dialog">×</span>
+            <button type="button" class="close-search-online-modal-btn close-modal-btn" aria-label="Close Search Online dialog">×</button>
             <h2 id="search-online-title">Search Online Songs</h2>
             <div style="margin-bottom: 20px;">
                 <input id="online-search-input" placeholder="Type song name to search globally..." type="text"
                     style="width: 100%; padding: 12px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; font-family: 'Montserrat', sans-serif;">
+            </div>
+            <div id="online-song-preview-panel" class="online-song-preview-panel" style="display: none;">
+                <div class="online-preview-header">
+                    <h3 id="online-preview-title">Song Preview</h3>
+                    <button type="button" id="close-online-preview-btn" class="modal-btn btn-secondary btn-compact">Close Preview</button>
+                </div>
+                <pre id="online-preview-content"></pre>
             </div>
             <div class="table-container">
                 <table id="online-search-results-table">
@@ -1424,8 +1442,8 @@
     <div id="schedule-manager-modal" class="modal" aria-modal="true" role="dialog"
         aria-labelledby="schedule-manager-title">
         <div class="modal-content large">
-            <span class="close-schedule-manager-modal-btn close-modal-btn"
-                aria-label="Close Schedule Manager dialog">×</span>
+            <button type="button" class="close-schedule-manager-modal-btn close-modal-btn"
+                aria-label="Close Schedule Manager dialog">×</button>
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 25px;">
                 <h2 id="schedule-manager-title" style="margin: 0;">Schedule Manager</h2>
                 <div class="year-selector-wrapper">
@@ -1454,7 +1472,7 @@
             <div id="add-global-role-modal" class="modal" aria-modal="true" role="dialog"
                 aria-labelledby="global-role-title">
                 <div class="modal-content small">
-                    <span class="close-global-role-modal-btn close-modal-btn" aria-label="Close dialog">×</span>
+                    <button type="button" class="close-global-role-modal-btn close-modal-btn" aria-label="Close dialog">×</button>
                     <h2 id="global-role-title">Add Global Role</h2>
                     <div class="modal-body">
                         <label>Role Name</label>
@@ -1494,7 +1512,7 @@
     <!-- Legal Information Modal -->
     <div id="legal-modal" class="modal" aria-modal="true" role="dialog" aria-labelledby="legal-title">
         <div class="modal-content large">
-            <span class="close-legal-modal-btn close-modal-btn" aria-label="Close legal dialog">×</span>
+            <button type="button" class="close-legal-modal-btn close-modal-btn" aria-label="Close legal dialog">×</button>
             <h2 id="legal-title">Terms & Privacy</h2>
 
             <div class="legal-tabs"
@@ -1573,7 +1591,7 @@
     </div>
 
     <!-- Footer for Legal Links -->
-    <footer style="text-align: center; padding: 20px; color: rgba(255,255,255,0.7); font-size: 14px;">
+    <footer class="app-footer" style="text-align: center; padding: 20px; color: rgba(255,255,255,0.7); font-size: 14px;">
         <p>&copy; 2026 Music In His Name. All Rights Reserved.</p>
         <p>
             <a href="#" class="open-legal-btn" style="color: white; text-decoration: none; margin: 0 10px;">Terms of

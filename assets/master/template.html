@@ -15,8 +15,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-    <script type="text/javascript" src="../jquery/jquery.min.js"></script>
-    <script type="text/javascript" src="../jquery/jquery.transposer.js"></script>
+    <script type="text/javascript" src="../js/transposer.js"></script>
     <title>Song</title>
     <script>
         // Register Service Worker for offline support
@@ -33,6 +32,7 @@
 </head>
 
 <body>
+    <div id="offline-cache-banner" class="offline-cache-banner" style="display: none;" role="status" aria-live="polite"></div>
     <pre id="songContent">
     <!-- Content will be injected here by script -->
   </pre>
@@ -58,8 +58,6 @@
             console.warn('Supabase client could not be initialized (offline mode):', e);
         }
 
-        const OFFLINE_CACHE_TTL_MS = 5 * 60 * 60 * 1000;
-
         // Dynamic State
         let activeSongData = {
             songIdentifier: '',
@@ -67,13 +65,93 @@
             chordsContent: '',
             lyricsContent: '',
             orgId: '',
-            targetKey: ''
+            targetKey: '',
+            cachedAt: null
         };
         let currentContentType = 'chords';
 
         function getSongCacheKey(orgId, songIdentifier)
         {
             return `cachedSong_${orgId}_${songIdentifier}`;
+        }
+
+        function safeStorageSet(key, value)
+        {
+            try
+            {
+                localStorage.setItem(key, value);
+                return true;
+            } catch (e)
+            {
+                const isQuota = e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014);
+                if (!isQuota)
+                {
+                    console.warn('localStorage.setItem failed:', e);
+                    return false;
+                }
+
+                // Prune oldest cachedSong_* entries and retry once
+                try
+                {
+                    const cachedEntries = [];
+                    for (let i = 0; i < localStorage.length; i++)
+                    {
+                        const k = localStorage.key(i);
+                        if (k && k.startsWith('cachedSong_') && k !== key)
+                        {
+                            let cachedAt = 0;
+                            try
+                            {
+                                const parsed = JSON.parse(localStorage.getItem(k) || '{}');
+                                cachedAt = Number(parsed.cachedAt) || 0;
+                            } catch (_) { }
+                            cachedEntries.push({ key: k, cachedAt });
+                        }
+                    }
+                    cachedEntries.sort((a, b) => a.cachedAt - b.cachedAt);
+                    const toRemove = Math.max(1, Math.ceil(cachedEntries.length * 0.25));
+                    for (let i = 0; i < toRemove && i < cachedEntries.length; i++)
+                    {
+                        localStorage.removeItem(cachedEntries[i].key);
+                    }
+                    localStorage.setItem(key, value);
+                    return true;
+                } catch (retryErr)
+                {
+                    console.warn('localStorage retry after pruning failed:', retryErr);
+                    return false;
+                }
+            }
+        }
+
+        function formatCacheAge(timestamp)
+        {
+            if (!timestamp || typeof timestamp !== 'number') return '';
+            const diffMs = Math.max(0, Date.now() - timestamp);
+            const mins = Math.floor(diffMs / 60000);
+            if (mins < 1) return 'just now';
+            if (mins < 60) return `${mins}m ago`;
+            const hours = Math.floor(mins / 60);
+            if (hours < 24) return `${hours}h ago`;
+            const days = Math.floor(hours / 24);
+            return `${days}d ago`;
+        }
+
+        function updateOfflineBanner()
+        {
+            const banner = document.getElementById('offline-cache-banner');
+            if (!banner) return;
+
+            if (navigator.onLine)
+            {
+                banner.style.display = 'none';
+                banner.textContent = '';
+                return;
+            }
+
+            const ageText = formatCacheAge(activeSongData.cachedAt);
+            banner.textContent = ageText ? `Offline · Cached ${ageText}` : 'Offline mode';
+            banner.style.display = 'inline-flex';
         }
 
         function readSongCache(orgId, songIdentifier)
@@ -97,52 +175,26 @@
             document.title = displayName || 'Song';
 
             // Clean up any previously injected transposer key bars
-            $('.transpose-keys').remove();
+            document.querySelectorAll('.transpose-keys').forEach(el => el.remove());
 
-            let lines = songContent.split('\n');
+            const detected = window.musoTransposer
+                ? window.musoTransposer.detectSongKey(songContent)
+                : { key: 'C', contentStartIndex: 0, detected: false };
 
-            let key = 'C';
-            let contentStartIndex = 0;
+            const lines = String(songContent || '').split(/\r?\n/);
+            preElement.textContent = lines.slice(detected.contentStartIndex).join('\n');
+            preElement.setAttribute('data-key', detected.key);
 
-            for (let i = 0; i < lines.length; i++)
+            if (contentType === 'chords' && window.musoTransposer)
             {
-                const trimmedLine = lines[i].trim();
-                if (trimmedLine !== '')
-                {
-                    const cleanKeyCandidate = trimmedLine.replace(/^\[|\]$/g, '').trim();
-                    if (/^[A-G][b#]?m?$/.test(cleanKeyCandidate))
+                window.musoTransposer.init(preElement, {
+                    key: detected.key,
+                    targetKey: targetKey || undefined,
+                    onKeyChange: (newKeyName) =>
                     {
-                        key = cleanKeyCandidate;
-                        contentStartIndex = i + 1;
-                    } else
-                    {
-                        contentStartIndex = i;
+                        activeSongData.targetKey = newKeyName;
                     }
-                    break;
-                }
-            }
-
-            preElement.textContent = lines.slice(contentStartIndex).join('\n');
-
-            const finalKey = key;
-            preElement.setAttribute('data-key', finalKey);
-
-            if (contentType === 'chords')
-            {
-                $('#songContent').transpose();
-
-                if (targetKey && targetKey !== key)
-                {
-                    const transposeLinks = document.querySelectorAll('.transpose-keys a');
-                    for (let link of transposeLinks)
-                    {
-                        if (link.textContent.trim() === targetKey)
-                        {
-                            link.click();
-                            break;
-                        }
-                    }
-                }
+                });
             }
         }
 
@@ -192,11 +244,8 @@
             renderCurrentContent();
         }
 
-        // Listen for transposer clicks to keep track of the selected transposition key
-        $(document).on('click', '.transpose-keys a', function ()
-        {
-            activeSongData.targetKey = $(this).text().trim();
-        });
+        window.addEventListener('online', updateOfflineBanner);
+        window.addEventListener('offline', updateOfflineBanner);
 
         async function loadAndRenderSong()
         {
@@ -234,10 +283,9 @@
             currentContentType = contentType;
 
             const cachedEntry = readSongCache(orgId, songIdentifier);
-            const isFreshCache = !!(cachedEntry && cachedEntry.expiresAt && cachedEntry.expiresAt > Date.now());
-            const hasCachedSong = isFreshCache && !!(cachedEntry.chordsContent || cachedEntry.lyricsContent);
+            const hasCachedSong = !!(cachedEntry && (cachedEntry.chordsContent || cachedEntry.lyricsContent));
 
-            // 1. Instant Cache Render: if cached data exists, display it immediately (0ms wait)
+            // 1. Instant Cache Render: if cached data exists, display it immediately regardless of age
             if (hasCachedSong)
             {
                 console.log("Rendering song from offline cache:", songIdentifier);
@@ -247,12 +295,15 @@
                 activeSongData.lyricsContent = cachedEntry.lyricsContent || '';
                 activeSongData.orgId = orgId;
                 activeSongData.targetKey = targetKey;
+                activeSongData.cachedAt = cachedEntry.cachedAt || null;
 
                 renderCurrentContent();
             } else
             {
                 preElement.textContent = "Loading song...";
             }
+
+            updateOfflineBanner();
 
             // 2. If offline or Supabase client unavailable, rely on cache
             if (!navigator.onLine || !supabaseClient)
@@ -314,22 +365,23 @@
                     displayName: displayName,
                     chordsContent: chordsContent,
                     lyricsContent: lyricsContent,
-                    cachedAt: now,
-                    expiresAt: now + OFFLINE_CACHE_TTL_MS
+                    cachedAt: now
                 };
-                localStorage.setItem(getSongCacheKey(orgId, songIdentifier), JSON.stringify(cachePayload));
+                safeStorageSet(getSongCacheKey(orgId, songIdentifier), JSON.stringify(cachePayload));
 
                 activeSongData.songIdentifier = songIdentifier;
                 activeSongData.displayName = displayName;
                 activeSongData.chordsContent = chordsContent;
                 activeSongData.lyricsContent = lyricsContent;
                 activeSongData.orgId = orgId;
+                activeSongData.cachedAt = now;
                 if (!activeSongData.targetKey)
                 {
                     activeSongData.targetKey = targetKey;
                 }
 
                 renderCurrentContent();
+                updateOfflineBanner();
 
             } catch (err)
             {

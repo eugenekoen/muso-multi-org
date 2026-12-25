@@ -60,9 +60,10 @@ span.c {
     /* This prevents buttons from shrinking to fit */
     flex-shrink: 0;
 
-    /* Smaller button dimensions */
-    width: 2em;
-    padding: 7px 0;
+    /* Button dimensions (accommodates minor keys like C#m / Bbm) */
+    min-width: 2.2em;
+    width: auto;
+    padding: 7px 5px;
     font-size: 11px;
 
     /* Styling from previous version */
@@ -92,6 +93,52 @@ span.c {
     transform: translateY(1px);
     /* Pressed effect */
     box-shadow: none;
+}
+
+.transpose-keys a.enharmonic-toggle {
+    min-width: 3.6em;
+    width: auto;
+    padding: 7px 10px;
+    margin-left: 6px;
+    border-radius: 999px;
+    border: 1px solid #005A9C;
+    background-color: #eff6ff;
+    color: #005A9C;
+    white-space: nowrap;
+}
+
+.transpose-keys a.enharmonic-toggle:hover {
+    background-color: #dbeafe;
+    border-color: #004478;
+}
+
+/* Subtle offline cache indicator pill */
+.offline-cache-banner {
+    position: fixed;
+    top: 8px;
+    right: 10px;
+    z-index: 9998;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-family: 'Montserrat', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    color: #78350f;
+    background: rgba(254, 243, 199, 0.92);
+    border: 1px solid rgba(217, 119, 6, 0.45);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    pointer-events: none;
+}
+
+@media print {
+    .offline-cache-banner {
+        display: none !important;
+    }
 }
 
 
@@ -193,6 +240,24 @@ body.theme-midnight-blue .transpose-keys a.selected {
     box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
 }
 
+body.theme-midnight-blue .transpose-keys a.enharmonic-toggle {
+    border-color: #38bdf8;
+    background-color: #0f2744;
+    color: #7dd3fc;
+}
+
+body.theme-midnight-blue .transpose-keys a.enharmonic-toggle:hover {
+    background-color: #163a63;
+    color: #e0f2fe;
+    border-color: #7dd3fc;
+}
+
+body.theme-midnight-blue .offline-cache-banner {
+    color: #fde68a;
+    background: rgba(19, 34, 64, 0.92);
+    border-color: rgba(245, 158, 11, 0.55);
+}
+
 body.theme-midnight-blue .floating-toggle {
     background: rgba(19, 34, 64, 0.85);
     color: #38bdf8;
@@ -240,6 +305,24 @@ body.theme-dark .transpose-keys a.selected {
     color: #0f1117;
     border-color: #60a5fa;
     box-shadow: 0 0 8px rgba(96, 165, 250, 0.4);
+}
+
+body.theme-dark .transpose-keys a.enharmonic-toggle {
+    border-color: #60a5fa;
+    background-color: #172554;
+    color: #93c5fd;
+}
+
+body.theme-dark .transpose-keys a.enharmonic-toggle:hover {
+    background-color: #1e3a8a;
+    color: #e0f2fe;
+    border-color: #93c5fd;
+}
+
+body.theme-dark .offline-cache-banner {
+    color: #fde68a;
+    background: rgba(31, 35, 53, 0.92);
+    border-color: rgba(245, 158, 11, 0.55);
 }
 
 body.theme-dark .floating-toggle {

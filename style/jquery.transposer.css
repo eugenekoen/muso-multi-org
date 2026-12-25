@@ -23,13 +23,14 @@ span.c {
 .transpose-keys a {
 	display: block;
 	float: left;
-	width: 2.25em;
+	min-width: 2.25em;
+	width: auto;
 	text-align: center;
 	margin: 0 .25em .25em 0;
 	color: #333;
 	background: #eee;
 	text-decoration: none;
-	padding: .4em 0;
+	padding: .4em .45em;
 	border: solid 1px transparent;
 	outline: none;
 }
@@ -37,4 +38,43 @@ span.c {
 .transpose-keys a.selected {
 	background: #2159D6;
 	color: #FFF;
+}
+
+.transpose-keys a.enharmonic-toggle {
+	min-width: 3.4em;
+	width: auto;
+	padding: .4em .65em;
+	margin-left: .25em;
+	border: solid 1px #2159D6;
+	border-radius: 999px;
+	color: #2159D6;
+	background: #eff6ff;
+	font-weight: bold;
+	white-space: nowrap;
+}
+
+.transpose-keys a.enharmonic-toggle:hover {
+	background: #dbeafe;
+}
+
+body.theme-dark .transpose-keys a.enharmonic-toggle {
+	border-color: #60a5fa;
+	color: #93c5fd;
+	background: #172554;
+}
+
+body.theme-dark .transpose-keys a.enharmonic-toggle:hover {
+	background: #1e3a8a;
+	color: #e0f2fe;
+}
+
+body.theme-midnight-blue .transpose-keys a.enharmonic-toggle {
+	border-color: #38bdf8;
+	color: #7dd3fc;
+	background: #0f2744;
+}
+
+body.theme-midnight-blue .transpose-keys a.enharmonic-toggle:hover {
+	background: #163a63;
+	color: #e0f2fe;
 }

@@ -3,7 +3,7 @@
  * Caches app shell files for offline use.
  */
 
-const CACHE_NAME = 'mihn-app-v10';
+const CACHE_NAME = 'mihn-app-v11';
 
 const APP_SHELL_FILES = [
     '/',
@@ -11,9 +11,8 @@ const APP_SHELL_FILES = [
     '/style/mainapp.css',
     '/style/jquery.transposer.css',
     '/style/song.css',
-    '/assets/jquery/jquery.min.js',
-    '/assets/jquery/jquery.transposer.js',
     '/assets/js/supabaseClient.js',
+    '/assets/js/utils.js',
     '/assets/js/auth.js',
     '/assets/js/songs.js',
     '/assets/js/setlist.js',
@@ -22,6 +21,7 @@ const APP_SHELL_FILES = [
     '/assets/js/keyManager.js',
     '/assets/js/preferences.js',
     '/assets/js/schedule.js',
+    '/assets/js/transposer.js',
     '/assets/js/init.js',
     '/assets/master/template.html',
     '/style/images/LOGO.svg',
@@ -37,14 +37,13 @@ const CDN_FILES = [
     'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap'
 ];
 
-// Install — cache app shell
+// Install — cache app shell & CDN resources in parallel
 self.addEventListener('install', (event) =>
 {
     event.waitUntil(
         caches.open(CACHE_NAME).then(async (cache) =>
         {
-            // Cache local files (bypass HTTP disk cache so updates are always fresh)
-            for (const url of APP_SHELL_FILES)
+            const appShellTasks = APP_SHELL_FILES.map(async (url) =>
             {
                 try
                 {
@@ -59,10 +58,9 @@ self.addEventListener('install', (event) =>
                         console.warn('SW: Could not cache app shell file:', url, err);
                     }
                 }
-            }
+            });
 
-            // Cache CDN files individually (don't fail install if a CDN is down)
-            for (const url of CDN_FILES)
+            const cdnTasks = CDN_FILES.map(async (url) =>
             {
                 try
                 {
@@ -71,7 +69,9 @@ self.addEventListener('install', (event) =>
                 {
                     console.warn('SW: Could not cache CDN resource:', url, e);
                 }
-            }
+            });
+
+            await Promise.allSettled([...appShellTasks, ...cdnTasks]);
         })
     );
     self.skipWaiting();
@@ -114,53 +114,102 @@ self.addEventListener('fetch', (event) =>
         return;
     }
 
-    // For our own app files (HTML, JS, CSS) use Network-First
-    // This ensures updates are seen immediately when the user refreshes
+    // Same-origin requests:
+    // - HTML / navigations: Network-First (1500ms timeout) with cache fallback
+    // - Static assets (CSS/JS/images): Stale-While-Revalidate
     if (url.origin === self.location.origin)
     {
+        const isHtmlNavigation =
+            event.request.mode === 'navigate' ||
+            url.pathname === '/' ||
+            url.pathname.endsWith('.html');
+
+        if (isHtmlNavigation)
+        {
+            event.respondWith(
+                (async () =>
+                {
+                    try
+                    {
+                        const controller = new AbortController();
+                        const timeoutId = setTimeout(() => controller.abort(), 1500);
+                        const networkResponse = await fetch(event.request, { signal: controller.signal });
+                        clearTimeout(timeoutId);
+
+                        if (networkResponse && networkResponse.status === 200)
+                        {
+                            const responseClone = networkResponse.clone();
+                            const pathnameClone = networkResponse.clone();
+                            caches.open(CACHE_NAME).then((cache) =>
+                            {
+                                cache.put(event.request, responseClone);
+                                if (APP_SHELL_FILES.includes(url.pathname))
+                                {
+                                    cache.put(url.pathname, pathnameClone);
+                                }
+                            });
+                        }
+                        return networkResponse;
+                    } catch (err)
+                    {
+                        const exactMatch = await caches.match(event.request);
+                        if (exactMatch) return exactMatch;
+
+                        const ignoreSearchMatch = await caches.match(event.request, { ignoreSearch: true });
+                        if (ignoreSearchMatch) return ignoreSearchMatch;
+
+                        const pathnameMatch = await caches.match(url.pathname, { ignoreSearch: true });
+                        if (pathnameMatch) return pathnameMatch;
+
+                        if (event.request.mode === 'navigate')
+                        {
+                            const indexMatch = await caches.match('/index.html');
+                            if (indexMatch) return indexMatch;
+                        }
+                        return new Response('Offline', { status: 503, statusText: 'Offline' });
+                    }
+                })()
+            );
+            return;
+        }
+
+        // Stale-While-Revalidate for same-origin static assets (CSS, JS, images, etc.)
         event.respondWith(
             (async () =>
             {
-                try
-                {
-                    const controller = new AbortController();
-                    const timeoutId = setTimeout(() => controller.abort(), 3000);
-                    const networkResponse = await fetch(event.request, { signal: controller.signal });
-                    clearTimeout(timeoutId);
+                const cache = await caches.open(CACHE_NAME);
+                const cachedResponse =
+                    (await cache.match(event.request)) ||
+                    (await cache.match(event.request, { ignoreSearch: true })) ||
+                    (await cache.match(url.pathname, { ignoreSearch: true }));
 
-                    if (networkResponse && networkResponse.status === 200)
+                const networkUpdate = fetch(event.request)
+                    .then((networkResponse) =>
                     {
-                        const responseClone = networkResponse.clone();
-                        const pathnameClone = networkResponse.clone();
-                        caches.open(CACHE_NAME).then((cache) =>
+                        if (networkResponse && networkResponse.status === 200)
                         {
+                            const responseClone = networkResponse.clone();
+                            const pathnameClone = networkResponse.clone();
                             cache.put(event.request, responseClone);
                             if (APP_SHELL_FILES.includes(url.pathname))
                             {
                                 cache.put(url.pathname, pathnameClone);
                             }
-                        });
-                    }
-                    return networkResponse;
-                } catch (err)
+                        }
+                        return networkResponse;
+                    })
+                    .catch(() => null);
+
+                if (cachedResponse)
                 {
-                    // Fallback to cache if network fails or times out
-                    const exactMatch = await caches.match(event.request);
-                    if (exactMatch) return exactMatch;
-
-                    const ignoreSearchMatch = await caches.match(event.request, { ignoreSearch: true });
-                    if (ignoreSearchMatch) return ignoreSearchMatch;
-
-                    const pathnameMatch = await caches.match(url.pathname, { ignoreSearch: true });
-                    if (pathnameMatch) return pathnameMatch;
-
-                    if (event.request.mode === 'navigate')
-                    {
-                        const indexMatch = await caches.match('/index.html');
-                        if (indexMatch) return indexMatch;
-                    }
-                    return new Response('Offline', { status: 503, statusText: 'Offline' });
+                    event.waitUntil(networkUpdate);
+                    return cachedResponse;
                 }
+
+                const freshResponse = await networkUpdate;
+                if (freshResponse) return freshResponse;
+
+                return new Response('Offline', { status: 503, statusText: 'Offline' });
             })()
         );
         return;

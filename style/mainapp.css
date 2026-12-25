@@ -448,13 +448,13 @@ body.logged-in .user-info {
 }
 
 .sidebar-btn:hover {
-    color: black;
+    color: #ffffff;
     transform: translateX(4px);
     box-shadow: var(--shadow-md);
 }
 
 .sidebar-btn:hover i {
-    color: black;
+    color: #ffffff;
 }
 
 /* Quick Actions - Green */
@@ -803,11 +803,16 @@ input[type="text"]#myInput:focus {
 }
 
 .close-modal-btn {
+    background: none;
+    border: none;
+    padding: 0;
     color: var(--gray-400);
     float: right;
     font-size: 28px;
     font-weight: bold;
     line-height: 1;
+    cursor: pointer;
+    font-family: inherit;
     transition: color var(--transition-fast);
 }
 
@@ -1470,7 +1475,7 @@ body:not(.logged-in) #logout-btn {
 
 #schedule-manager-modal .schedule-card {
     background: #414d6f;
-    color: var(--gray-900);
+    color: #f8fafc;
     border-color: #ddd;
 }
 
@@ -1511,7 +1516,7 @@ body:not(.logged-in) #logout-btn {
 #add-global-role-modal label {
     font-size: 13px;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.4);
+    color: rgba(255, 255, 255, 0.85);
     text-transform: uppercase;
     letter-spacing: 1px;
     margin-bottom: 12px;
@@ -1793,45 +1798,87 @@ body:not(.logged-in) #logout-btn {
         font-size: 1rem;
         padding: 10px 8px;
     }
+}
 
-    /* Stack user rows as cards on very small screens */
-    @media (max-width: 430px) {
+/* Stack user rows as cards on very small screens */
+@media (max-width: 430px) {
+    #user-list-table {
+        min-width: 0;
+    }
 
-        #user-list-table,
-        #user-list-table thead,
-        #user-list-table tbody,
-        #user-list-table tr,
-        #user-list-table th,
-        #user-list-table td {
-            display: block;
-            width: 100%;
-        }
+    #user-list-table,
+    #user-list-table thead,
+    #user-list-table tbody,
+    #user-list-table tr,
+    #user-list-table th,
+    #user-list-table td {
+        display: block;
+        width: 100%;
+    }
 
-        #user-list-table thead {
-            display: none;
-        }
+    #user-list-table thead {
+        display: none;
+    }
 
-        #user-list-table tr {
-            background: #22304a;
-            border-radius: 8px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-            padding: 10px 0;
-        }
+    #user-list-table tbody tr,
+    #user-list-table tbody tr:nth-child(odd),
+    #user-list-table tbody tr:nth-child(even) {
+        background: #ffffff;
+        color: var(--gray-900);
+        border: 1px solid var(--gray-200);
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        padding: 10px 12px;
+        margin-bottom: 10px;
+    }
 
-        #user-list-table td {
-            border: none;
-            text-align: left;
-            position: relative;
-        }
+    #user-list-table td {
+        border: none;
+        text-align: left;
+        position: relative;
+        color: var(--gray-900);
+        padding: 6px 0;
+    }
 
-        #user-list-table td:before {
-            content: attr(data-label);
-            font-weight: 600;
-            color: #00bcd4;
-            display: block;
-            margin-bottom: 4px;
-            font-size: 0.95em;
-        }
+    #user-list-table td:before {
+        content: attr(data-label);
+        font-weight: 600;
+        color: var(--primary);
+        display: block;
+        margin-bottom: 4px;
+        font-size: 0.85em;
+    }
+
+    body.theme-dark #user-list-table tbody tr,
+    body.theme-dark #user-list-table tbody tr:nth-child(odd),
+    body.theme-dark #user-list-table tbody tr:nth-child(even) {
+        background: #1e293b;
+        color: #f3f4f6;
+        border-color: #334155;
+    }
+
+    body.theme-dark #user-list-table td {
+        color: #f3f4f6;
+    }
+
+    body.theme-dark #user-list-table td:before {
+        color: #60a5fa;
+    }
+
+    body.theme-midnight-blue #user-list-table tbody tr,
+    body.theme-midnight-blue #user-list-table tbody tr:nth-child(odd),
+    body.theme-midnight-blue #user-list-table tbody tr:nth-child(even) {
+        background: #132240;
+        color: #e0f2fe;
+        border-color: #1e3a5f;
+    }
+
+    body.theme-midnight-blue #user-list-table td {
+        color: #e0f2fe;
+    }
+
+    body.theme-midnight-blue #user-list-table td:before {
+        color: #38bdf8;
     }
 }
 
@@ -2095,7 +2142,7 @@ body:not(.logged-in) #logout-btn {
 .role-item label {
     font-size: 12px;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.4);
+    color: rgba(255, 255, 255, 0.88);
     text-transform: uppercase;
     letter-spacing: 1px;
     display: flex;
@@ -4711,6 +4758,242 @@ body.theme-midnight-blue .faq-section {
     }
 }
 
+/* Hide dashboard app footer when logged out (landing page has its own footer) */
+body:not(.logged-in) .app-footer {
+    display: none;
+}
+
+/* Clickable song title link in tables */
+.song-title-link {
+    color: inherit;
+    text-decoration: none;
+    font-weight: 600;
+    display: inline-block;
+    transition: color var(--transition-fast);
+}
+
+.song-title-link:hover {
+    color: var(--primary);
+    text-decoration: underline;
+}
+
+/* Setlist modal item actions & key selector */
+.setlist-item-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 10px;
+    flex-shrink: 0;
+}
+
+.modal-content .setlist-item-key-select,
+.setlist-item-key-select {
+    width: auto;
+    min-width: 58px;
+    margin-bottom: 0;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 4px;
+    border: 1px solid var(--gray-300);
+}
+
+.move-up-btn,
+.move-down-btn {
+    background: var(--gray-100);
+    color: var(--gray-700);
+    border: 1px solid var(--gray-300);
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.move-up-btn:hover:not(:disabled),
+.move-down-btn:hover:not(:disabled) {
+    background: var(--gray-200);
+    color: var(--gray-900);
+}
+
+.move-up-btn:disabled,
+.move-down-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+body.theme-dark .move-up-btn,
+body.theme-dark .move-down-btn {
+    background: #222639;
+    color: #e5e7eb;
+    border-color: #374151;
+}
+
+body.theme-midnight-blue .move-up-btn,
+body.theme-midnight-blue .move-down-btn {
+    background: #1a3050;
+    color: #e0f2fe;
+    border-color: #1e3a5f;
+}
+
+/* Song authoring toolbar, line-length hint & live preview */
+.song-editor-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0 12px;
+}
+
+.modal-btn.btn-compact {
+    padding: 7px 12px;
+    font-size: 13px;
+}
+
+.textarea-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.line-length-hint {
+    font-size: 12px;
+    font-weight: 500;
+    color: #b45309;
+    min-height: 16px;
+}
+
+body.theme-dark .line-length-hint,
+body.theme-midnight-blue .line-length-hint {
+    color: #fbbf24;
+}
+
+.song-preview-box {
+    border: 1px solid var(--gray-300);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    margin-bottom: 14px;
+    background: #f8fafc;
+    max-height: 320px;
+    overflow: auto;
+}
+
+.song-preview-box pre {
+    margin: 10px 0 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: pre;
+    overflow-x: auto;
+}
+
+body.theme-dark .song-preview-box {
+    background: #0f1117;
+    border-color: #374151;
+    color: #e5e7eb;
+}
+
+body.theme-midnight-blue .song-preview-box {
+    background: #0c1929;
+    border-color: #1e3a5f;
+    color: #e0f2fe;
+}
+
+/* Online search inline preview panel */
+#online-song-preview-panel {
+    margin-bottom: 16px;
+    border: 1px solid var(--gray-300);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    background: var(--gray-50);
+}
+
+#online-song-preview-panel .online-preview-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+#online-song-preview-panel h3 {
+    margin: 0;
+    font-size: 15px;
+}
+
+#online-preview-content {
+    margin: 0;
+    max-height: 260px;
+    overflow: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.45;
+    white-space: pre;
+    background: #ffffff;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-sm);
+    padding: 10px;
+}
+
+body.theme-dark #online-song-preview-panel {
+    background: #1f2335;
+    border-color: #374151;
+}
+
+body.theme-dark #online-preview-content {
+    background: #0f1117;
+    border-color: #2a2d3a;
+    color: #e5e7eb;
+}
+
+body.theme-midnight-blue #online-song-preview-panel {
+    background: #1a3050;
+    border-color: #1e3a5f;
+}
+
+body.theme-midnight-blue #online-preview-content {
+    background: #0c1929;
+    border-color: #1e3a5f;
+    color: #e0f2fe;
+}
+
+/* Demo transposer enharmonic toggle & flexible minor-key button width */
+#demo-transposer-mount .transpose-keys a {
+    min-width: 2.2em;
+    width: auto;
+    padding: 7px 5px;
+}
+
+#demo-transposer-mount .transpose-keys a.enharmonic-toggle {
+    min-width: 3.6em;
+    width: auto;
+    padding: 7px 10px;
+    margin-left: 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.demo-stage-surface.stage-theme-midnight .transpose-keys a.enharmonic-toggle {
+    border-color: #38bdf8;
+    background-color: #0f2744;
+    color: #7dd3fc;
+}
+
+.demo-stage-surface.stage-theme-dark .transpose-keys a.enharmonic-toggle {
+    border-color: #60a5fa;
+    background-color: #172554;
+    color: #93c5fd;
+}
+
+.demo-stage-surface.stage-theme-classic .transpose-keys a.enharmonic-toggle {
+    border-color: #005A9C;
+    background-color: #eff6ff;
+    color: #005A9C;
+}
+
+/* Landing footer stays visible; app footer only shows when logged in */
 @media (max-width: 390px) {
     #demo-transposer-mount pre {
         font-size: 11px;
