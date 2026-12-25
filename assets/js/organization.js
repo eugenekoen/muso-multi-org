@@ -12,6 +12,23 @@ let userMemberships = [];
 let isInitializing = false;
 let lastInitializedUser = null;
 
+function safeSetItem(key, value)
+{
+    if (typeof window.safeStorageSet === 'function')
+    {
+        return window.safeStorageSet(key, value);
+    }
+    try
+    {
+        localStorage.setItem(key, value);
+        return true;
+    } catch (e)
+    {
+        console.warn('localStorage.setItem failed:', key, e);
+        return false;
+    }
+}
+
 /**
  * Fetches the user's memberships and determines the initial state.
  * This should be called after a user logs in or on page load if logged in.
@@ -86,52 +103,66 @@ async function initializeOrganizationState(passedUser)
         // 2. OPTIMISTIC LOADING
         // Immediately try to load based on localStorage to give instant feedback
         const savedOrgId = localStorage.getItem('activeOrganizationId');
+        const isMaster = !!(window.authModule && window.authModule.isMasterAdmin && window.authModule.isMasterAdmin());
+        let skippedDisabledOptimistic = false;
         if (savedOrgId)
         {
-            console.log('Optimistic load: found saved org ID', savedOrgId);
-            window.activeOrganizationId = savedOrgId; // Set temporarilly
-
-            // --- NEW: Optimistic Role Update ---
-            // If we have cached memberships, we know the role!
-            // DO THIS BEFORE loading songs so the render knows we are admin
             const cachedMem = userMemberships.find(m => m.organization_id === savedOrgId);
-            if (cachedMem && window.authModule && window.authModule.refreshUserRole)
+            if (cachedMem && cachedMem.organization && cachedMem.organization.is_disabled && !isMaster)
             {
-                // We await this briefly or just fire it. refreshUserRole is async but sets the global var synchronously if possible?
-                // Actually refreshUserRole is async. We should await it if we want to be sure.
-                // But since we are inside an async function, let's await it to be safe.
-                await window.authModule.refreshUserRole(user.id, savedOrgId, cachedMem.role);
-            }
+                console.log('Optimistic load skipped: cached organization is disabled', savedOrgId);
+                skippedDisabledOptimistic = true;
+                window.activeOrganizationId = null;
+                localStorage.removeItem('activeOrganizationId');
+                localStorage.removeItem('activeOrganizationName');
+            } else
+            {
+                console.log('Optimistic load: found saved org ID', savedOrgId);
+                window.activeOrganizationId = savedOrgId; // Set temporarilly
 
-            // Trigger data load in background (optimistic)
-            // Now that role is set, this render will be correct
-            window.songsModule.populateSongDatabaseTable(savedOrgId);
-            if (window.setlistModule) window.setlistModule.loadSetlistFromSupabase(savedOrgId);
+                // --- NEW: Optimistic Role Update ---
+                // If we have cached memberships, we know the role!
+                // DO THIS BEFORE loading songs so the render knows we are admin
+                if (cachedMem && window.authModule && window.authModule.refreshUserRole)
+                {
+                    await window.authModule.refreshUserRole(user.id, savedOrgId, cachedMem.role);
+                }
 
-            // Update Title (Provisionally)
-            const savedName = localStorage.getItem('activeOrganizationName');
-            if (churchNameDisplay)
-            {
-                churchNameDisplay.textContent = savedName ? `Church: ${savedName}` : 'Loading Church...';
-            }
-            // Update nav brand with the saved church name
-            if (savedName && window.updateNavBrand)
-            {
-                window.updateNavBrand(savedName);
+                // Trigger data load in background (optimistic)
+                // Now that role is set, this render will be correct
+                window.songsModule.populateSongDatabaseTable(savedOrgId);
+                if (window.setlistModule) window.setlistModule.loadSetlistFromSupabase(savedOrgId);
+
+                // Update Title (Provisionally)
+                const savedName = localStorage.getItem('activeOrganizationName');
+                if (churchNameDisplay)
+                {
+                    churchNameDisplay.textContent = savedName ? `Church: ${savedName}` : 'Loading Church...';
+                }
+                // Update nav brand with the saved church name
+                if (savedName && window.updateNavBrand)
+                {
+                    window.updateNavBrand(savedName);
+                }
             }
         }
 
         // 3. Official Membership Fetch (Soft Timeout)
-        // We race the fetch against a 5s timer. If timeout wins, we assume "Offline" 
+        // We race the fetch against a 4s timer. If timeout wins, we assume "Offline" 
         // and stick with optimistic data (if any).
         const fetchPromise = supabaseClient
             .from('organization_members')
             .select('id, user_id, organization_id, role, joined_at')
             .eq('user_id', user.id);
 
-        const timeoutPromise = new Promise(resolve => setTimeout(() => resolve('TIMEOUT'), 1500));
+        let timeoutId;
+        const timeoutPromise = new Promise(resolve =>
+        {
+            timeoutId = setTimeout(() => resolve('TIMEOUT'), 4000);
+        });
 
         const raceResult = await Promise.race([fetchPromise, timeoutPromise]);
+        clearTimeout(timeoutId);
 
         if (raceResult === 'TIMEOUT')
         {
@@ -140,7 +171,7 @@ async function initializeOrganizationState(passedUser)
             // If we have no cache, we are in a tough spot. We don't know if the user is a member.
             // But for UX, we should probably default to 'User' access if we have a saved Org ID, 
             // so they're not locked out of their own potential church.
-            if (userMemberships.length === 0 && savedOrgId && window.authModule)
+            if (userMemberships.length === 0 && savedOrgId && !skippedDisabledOptimistic && window.authModule)
             {
                 console.warn("No cache found on timeout. Defaulting to 'User' role.");
                 // Force 'User' role so buttons appear
@@ -197,25 +228,50 @@ async function initializeOrganizationState(passedUser)
         }));
 
         // UPDATE CACHE
-        localStorage.setItem(`cachedUserMemberships_${user.id}`, JSON.stringify(userMemberships));
+        safeSetItem(`cachedUserMemberships_${user.id}`, JSON.stringify(userMemberships));
 
         // 5. Reconcile Optimistic State
         // Check if the saved ID is actually valid in the fetched memberships
         const verifiedMembership = savedOrgId ? userMemberships.find(m => m.organization_id === savedOrgId) : null;
+        const isMasterNow = !!(window.authModule && window.authModule.isMasterAdmin && window.authModule.isMasterAdmin());
 
         if (verifiedMembership)
         {
-            // Success! The optimistic load was correct.
-            if (churchNameDisplay) churchNameDisplay.textContent = `Church: ${verifiedMembership.organization.name}`;
-            // Update nav brand with the church name
-            if (window.updateNavBrand)
+            if (verifiedMembership.organization && verifiedMembership.organization.is_disabled && !isMasterNow)
             {
-                window.updateNavBrand(verifiedMembership.organization.name);
-            }
-            if (window.authModule && window.authModule.refreshUserRole)
+                window.activeOrganizationId = null;
+                localStorage.removeItem('activeOrganizationId');
+                localStorage.removeItem('activeOrganizationName');
+                if (churchNameDisplay) churchNameDisplay.textContent = 'Select a Church';
+                if (window.updateNavBrand)
+                {
+                    window.updateNavBrand(null);
+                }
+                if (window.songsModule) window.songsModule.populateSongDatabaseTable(null);
+                if (window.setlistModule) window.setlistModule.loadSetlistFromSupabase(null);
+                showDisabledOrganizationModal(verifiedMembership.organization.name);
+            } else
             {
-                // Pass the verified role
-                window.authModule.refreshUserRole(verifiedMembership.user_id, savedOrgId, verifiedMembership.role);
+                // Success! The optimistic load was correct (or the org is now enabled).
+                window.activeOrganizationId = savedOrgId;
+                safeSetItem('activeOrganizationId', savedOrgId);
+                safeSetItem('activeOrganizationName', verifiedMembership.organization.name);
+                if (churchNameDisplay) churchNameDisplay.textContent = `Church: ${verifiedMembership.organization.name}`;
+                // Update nav brand with the church name
+                if (window.updateNavBrand)
+                {
+                    window.updateNavBrand(verifiedMembership.organization.name);
+                }
+                if (window.authModule && window.authModule.refreshUserRole)
+                {
+                    // Pass the verified role
+                    window.authModule.refreshUserRole(verifiedMembership.user_id, savedOrgId, verifiedMembership.role);
+                }
+                if (skippedDisabledOptimistic)
+                {
+                    window.songsModule.populateSongDatabaseTable(savedOrgId);
+                    if (window.setlistModule) window.setlistModule.loadSetlistFromSupabase(savedOrgId);
+                }
             }
         } else
         {
@@ -290,8 +346,9 @@ function setActiveOrganization(organizationId)
         return;
     }
 
-    // Check if organization is disabled
-    if (membership.organization && membership.organization.is_disabled)
+    // Check if organization is disabled (Master Admin can still access)
+    const isMaster = !!(window.authModule && window.authModule.isMasterAdmin && window.authModule.isMasterAdmin());
+    if (membership.organization && membership.organization.is_disabled && !isMaster)
     {
         showDisabledOrganizationModal(membership.organization.name);
         return;
@@ -300,8 +357,8 @@ function setActiveOrganization(organizationId)
     if (window.activeOrganizationId === organizationId) return; // No change
 
     window.activeOrganizationId = organizationId;
-    localStorage.setItem('activeOrganizationId', organizationId); // Persist ID
-    localStorage.setItem('activeOrganizationName', membership.organization.name); // Persist Name
+    safeSetItem('activeOrganizationId', organizationId); // Persist ID
+    safeSetItem('activeOrganizationName', membership.organization.name); // Persist Name
 
     const churchNameDisplay = document.getElementById('textdiv');
     if (churchNameDisplay)
@@ -367,7 +424,9 @@ function openOrganizationModal()
 
     if (userMemberships.length === 0)
     {
-        orgList.innerHTML = '<li>You have not joined any churches yet. Use the form below.</li>';
+        const emptyLi = document.createElement('li');
+        emptyLi.textContent = 'You have not joined any churches yet. Use the form below.';
+        orgList.appendChild(emptyLi);
     } else
     {
         userMemberships.forEach(membership =>
@@ -377,13 +436,38 @@ function openOrganizationModal()
             li.style.justifyContent = 'space-between';
             li.style.alignItems = 'center';
             li.style.padding = '8px 0';
-            li.innerHTML = `
-                <span style="flex: 1; margin-right: 15px;">${membership.organization.name} (Role: ${membership.role})</span>
-                <div style="display: flex; gap: 8px;">
-                    <button class="modal-btn leave-org-btn" data-org-id="${membership.organization_id}" data-org-name="${membership.organization.name.replace(/"/g, '&quot;')}" style="background-color: #666; padding: 6px 12px; font-size: 12px;">Leave</button>
-                    <button class="modal-btn switch-org-btn" data-org-id="${membership.organization_id}" style="padding: 6px 12px; font-size: 12px;">Select</button>
-                </div>
-            `;
+
+            const nameSpan = document.createElement('span');
+            nameSpan.style.flex = '1';
+            nameSpan.style.marginRight = '15px';
+            nameSpan.textContent = `${membership.organization.name} (Role: ${membership.role})`;
+
+            const actionsDiv = document.createElement('div');
+            actionsDiv.style.display = 'flex';
+            actionsDiv.style.gap = '8px';
+
+            const leaveBtn = document.createElement('button');
+            leaveBtn.type = 'button';
+            leaveBtn.className = 'modal-btn leave-org-btn';
+            leaveBtn.dataset.orgId = membership.organization_id;
+            leaveBtn.dataset.orgName = membership.organization.name;
+            leaveBtn.style.backgroundColor = '#666';
+            leaveBtn.style.padding = '6px 12px';
+            leaveBtn.style.fontSize = '12px';
+            leaveBtn.textContent = 'Leave';
+
+            const switchBtn = document.createElement('button');
+            switchBtn.type = 'button';
+            switchBtn.className = 'modal-btn switch-org-btn';
+            switchBtn.dataset.orgId = membership.organization_id;
+            switchBtn.style.padding = '6px 12px';
+            switchBtn.style.fontSize = '12px';
+            switchBtn.textContent = 'Select';
+
+            actionsDiv.appendChild(leaveBtn);
+            actionsDiv.appendChild(switchBtn);
+            li.appendChild(nameSpan);
+            li.appendChild(actionsDiv);
 
             orgList.appendChild(li);
         });
@@ -419,61 +503,85 @@ async function joinOrganization()
     if (!normalizedCode)
     {
         joinMsg.textContent = "Please enter a code.";
-        codePreview.textContent = '';
+        if (codePreview) codePreview.textContent = '';
         return;
     }
 
     // Show what we're sending (for user transparency)
-    if (rawCode !== normalizedCode)
+    if (codePreview)
     {
-        codePreview.textContent = `Code being checked: ${normalizedCode}`;
+        codePreview.textContent = rawCode !== normalizedCode ? `Code being checked: ${normalizedCode}` : '';
     }
 
     joinMsg.textContent = "Verifying code...";
     joinMsg.style.color = '#333';
 
-    const { data: orgData, error: rpcError } = await supabaseClient.rpc('get_org_by_code', { code_input: normalizedCode });
+    let orgName = '';
 
-    // RPC returns an array of rows, so get the first one
-    const org = orgData && orgData.length > 0 ? orgData[0] : null;
+    const { data: rpcData, error: rpcError } = await supabaseClient.rpc('join_organization_by_code', { p_code: normalizedCode });
 
-    if (rpcError || !org || !org.id)
+    if (rpcError)
     {
-        joinMsg.textContent = "Invalid or expired code.";
-        joinMsg.style.color = 'red';
-        return;
+        if (rpcError.code === 'PGRST202' || rpcError.code === '42883')
+        {
+            // Graceful fallback when join_organization_by_code RPC is not yet deployed
+            const { data: orgData, error: fallbackRpcError } = await supabaseClient.rpc('get_org_by_code', { code_input: normalizedCode });
+            const org = orgData && orgData.length > 0 ? orgData[0] : null;
+
+            if (fallbackRpcError || !org || !org.id)
+            {
+                joinMsg.textContent = "Invalid or expired code.";
+                joinMsg.style.color = 'red';
+                return;
+            }
+
+            const { data: { user } } = await supabaseClient.auth.getUser();
+            if (!user)
+            {
+                joinMsg.textContent = "Please log in to join a church.";
+                joinMsg.style.color = 'red';
+                return;
+            }
+
+            const { error: insertError } = await supabaseClient
+                .from('organization_members')
+                .insert({ organization_id: org.id, user_id: user.id, role: 'User' });
+
+            if (insertError)
+            {
+                joinMsg.textContent = insertError.code === '23505' ? "You are already a member of this church." : `Error: ${insertError.message}`;
+                joinMsg.style.color = 'red';
+                return;
+            }
+
+            orgName = org.name;
+        } else if (rpcError.code === '23505')
+        {
+            joinMsg.textContent = "You are already a member of this church.";
+            joinMsg.style.color = 'red';
+            return;
+        } else
+        {
+            joinMsg.textContent = `Error: ${rpcError.message}`;
+            joinMsg.style.color = 'red';
+            return;
+        }
+    } else
+    {
+        const joined = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+        if (!joined || !joined.organization_id)
+        {
+            joinMsg.textContent = "Invalid or expired code.";
+            joinMsg.style.color = 'red';
+            return;
+        }
+        orgName = joined.organization_name;
     }
 
-    const { data: { user } } = await supabaseClient.auth.getUser();
-
-    // Check if any members already exist for this organization
-    // Note: This relies on the SELECT policy allowing this check.
-    const { count, error: countError } = await supabaseClient
-        .from('organization_members')
-        .select('*', { count: 'exact', head: true })
-        .eq('organization_id', org.id);
-
-    if (countError)
-    {
-        console.warn("Could not check member count, defaulting to User:", countError);
-    }
-
-    const initialRole = (count === 0) ? 'Admin' : 'User';
-
-    const { error: insertError } = await supabaseClient
-        .from('organization_members')
-        .insert({ organization_id: org.id, user_id: user.id, role: initialRole });
-
-    if (insertError)
-    {
-        joinMsg.textContent = insertError.code === '23505' ? "You are already a member of this church." : `Error: ${insertError.message}`;
-        joinMsg.style.color = 'red';
-        return;
-    }
-
-    joinMsg.textContent = `Successfully joined ${org.name}!`;
+    joinMsg.textContent = `Successfully joined ${orgName}!`;
     joinMsg.style.color = 'green';
     codeInput.value = '';
+    if (codePreview) codePreview.textContent = '';
 
     // Refresh everything
     await initializeOrganizationState();

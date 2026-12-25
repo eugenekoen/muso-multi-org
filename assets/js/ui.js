@@ -34,27 +34,13 @@ function setupKeyboardNavigation()
     {
         if (e.key === 'Escape')
         {
-            const loginModal = document.getElementById('login-modal');
-            const signupModal = document.getElementById('signup-modal');
-            const setlistModal = document.getElementById('setlist-modal');
-            const editSongModal = document.getElementById('edit-song-modal');
-            const addSongModal = document.getElementById('add-song-modal');
-            const userManagementModal = document.getElementById('user-management-modal');
-            const searchOnlineModal = document.getElementById('search-online-modal');
-            const legalModal = document.getElementById('legal-modal');
-            const confirmationModal = document.getElementById('confirmation-modal');
-            const userPreferencesModal = document.getElementById('user-preferences-modal');
-
-            if (loginModal.style.display === 'block') loginModal.style.display = 'none';
-            if (signupModal.style.display === 'block') signupModal.style.display = 'none';
-            if (setlistModal.style.display === 'block') setlistModal.style.display = 'none';
-            if (editSongModal.style.display === 'block') editSongModal.style.display = 'none';
-            if (addSongModal.style.display === 'block') addSongModal.style.display = 'none';
-            if (userManagementModal.style.display === 'block') userManagementModal.style.display = 'none';
-            if (searchOnlineModal.style.display === 'block') searchOnlineModal.style.display = 'none';
-            if (legalModal && legalModal.style.display === 'block') legalModal.style.display = 'none';
-            if (confirmationModal && confirmationModal.style.display === 'block') confirmationModal.style.display = 'none';
-            if (userPreferencesModal && userPreferencesModal.style.display === 'block') userPreferencesModal.style.display = 'none';
+            document.querySelectorAll('.modal').forEach(m =>
+            {
+                if (m.style.display === 'block' || m.style.display === 'flex')
+                {
+                    m.style.display = 'none';
+                }
+            });
         }
     });
 }
@@ -66,10 +52,8 @@ function setupSongLinkHandlers()
     {
         const songLink = event.target.closest('a[data-song-identifier]');
         const editLink = event.target.closest('a.edit-btn');
-        const currentUserRole = window.authModule.getCurrentUserRole();
-        const role = currentUserRole ? String(currentUserRole).toLowerCase() : '';
 
-        if (editLink && (role === 'admin' || role === 'user'))
+        if (editLink && window.authModule?.canEditActiveOrg?.())
         {
             event.preventDefault();
             window.songsModule.openEditModal(editLink.dataset.songIdentifier, editLink.dataset.displayName);
@@ -91,12 +75,11 @@ async function handleSongClick(event, linkElement)
 
     const orgId = window.activeOrganizationId || localStorage.getItem('activeOrganizationId');
 
-    // Offline guard — prevent navigating to songs that aren't cached or have expired
+    // Offline guard — allow any cached song regardless of 5-hour TTL
     if (!navigator.onLine && window.setlistModule && orgId)
     {
         const cached = window.setlistModule.readSongCache(orgId, songIdentifier);
-        const isFresh = !!(cached && cached.expiresAt && cached.expiresAt > Date.now());
-        const hasCachedContent = isFresh && !!(cached.chordsContent || cached.lyricsContent);
+        const hasCachedContent = !!(cached && (cached.chordsContent || cached.lyricsContent));
 
         if (!hasCachedContent)
         {
@@ -172,8 +155,7 @@ async function populateUserManagementModal()
 
         userListTableBody.innerHTML = '';
         const { data: { user: currentUser } } = await supabaseClient.auth.getUser();
-        const currentUserRole = window.authModule ? window.authModule.getCurrentUserRole() : null;
-        const currentUserIsAdmin = !!(currentUserRole && String(currentUserRole).toLowerCase() === 'admin');
+        const currentUserIsAdmin = Boolean(window.authModule?.canManageUsers?.());
 
         console.log(`UserMgmt: Found ${members.length} members. Admin: ${currentUserIsAdmin}`);
 
@@ -188,57 +170,95 @@ async function populateUserManagementModal()
         // Sort alphabetically
         memberRows.sort((a, b) => a.nameForSort.localeCompare(b.nameForSort));
 
-
         memberRows.forEach(item =>
         {
             const { member, profile } = item;
             const isCurrentUser = member.user_id === currentUser?.id;
+            const row = userListTableBody.insertRow();
 
-            let displayName = profile.full_name || profile.email || 'N/A';
+            const nameCell = row.insertCell();
+            nameCell.dataset.label = 'Name';
             if (profile.full_name && profile.email)
             {
-                displayName = `${profile.full_name} <span class="user-email-hint">(${profile.email})</span>`;
-            }
-            if (isCurrentUser)
-            {
-                displayName += ` <span style="font-weight: bold; color: #4CAF50; margin-left: 5px;">(You)</span>`;
-            }
-
-            // Delete Button Logic:
-            let deleteActionHtml = '';
-            if (isCurrentUser)
-            {
-                deleteActionHtml = `<span style="color: #999; font-style: italic; font-size: 12px; display: inline-block; min-width: 60px; text-align: center;">N/A</span>`;
-            } else if (currentUserIsAdmin)
-            {
-                const cleanLabel = (profile.full_name || profile.email || 'user').replace(/"/g, '&quot;');
-                deleteActionHtml = `<button class="delete-user-btn" data-user-id="${member.user_id}" aria-label="Remove ${cleanLabel}">Remove</button>`;
+                nameCell.appendChild(document.createTextNode(`${profile.full_name} `));
+                const emailHint = document.createElement('span');
+                emailHint.className = 'user-email-hint';
+                emailHint.textContent = `(${profile.email})`;
+                nameCell.appendChild(emailHint);
             } else
             {
-                deleteActionHtml = `<span style="color: #ccc;">-</span>`;
+                nameCell.textContent = profile.full_name || profile.email || 'N/A';
+            }
+            if (isCurrentUser)
+            {
+                nameCell.appendChild(document.createTextNode(' '));
+                const youSpan = document.createElement('span');
+                youSpan.style.fontWeight = 'bold';
+                youSpan.style.color = '#4CAF50';
+                youSpan.style.marginLeft = '5px';
+                youSpan.textContent = '(You)';
+                nameCell.appendChild(youSpan);
             }
 
-            const row = userListTableBody.insertRow();
-            // Add data-label attributes for mobile card view
-            row.innerHTML = `
-                <td data-label="Name">${displayName}</td>
-                <td data-label="Role">
-                    <select class="role-select" data-user-id="${member.user_id}" aria-label="Role" ${isCurrentUser ? 'disabled' : ''}>
-                        <option value="User" ${member.role && member.role.toLowerCase() === 'user' ? 'selected' : ''}>User</option>
-                        <option value="Admin" ${member.role && member.role.toLowerCase() === 'admin' ? 'selected' : ''}>Admin</option>
-                    </select>
-                </td>
-                <td data-label="Actions">
-                    ${deleteActionHtml}
-                </td>
-            `;
+            const roleCell = row.insertCell();
+            roleCell.dataset.label = 'Role';
+            const roleSelect = document.createElement('select');
+            roleSelect.className = 'role-select';
+            roleSelect.dataset.userId = member.user_id;
+            roleSelect.setAttribute('aria-label', 'Role');
+            if (isCurrentUser) roleSelect.disabled = true;
+
+            const memberRoleLower = member.role ? member.role.toLowerCase() : '';
+            const userOpt = document.createElement('option');
+            userOpt.value = 'User';
+            userOpt.textContent = 'User';
+            if (memberRoleLower === 'user') userOpt.selected = true;
+            const adminOpt = document.createElement('option');
+            adminOpt.value = 'Admin';
+            adminOpt.textContent = 'Admin';
+            if (memberRoleLower === 'admin') adminOpt.selected = true;
+            roleSelect.appendChild(userOpt);
+            roleSelect.appendChild(adminOpt);
+            roleCell.appendChild(roleSelect);
+
+            const actionsCell = row.insertCell();
+            actionsCell.dataset.label = 'Actions';
+            if (isCurrentUser)
+            {
+                const naSpan = document.createElement('span');
+                naSpan.style.color = '#999';
+                naSpan.style.fontStyle = 'italic';
+                naSpan.style.fontSize = '12px';
+                naSpan.style.display = 'inline-block';
+                naSpan.style.minWidth = '60px';
+                naSpan.style.textAlign = 'center';
+                naSpan.textContent = 'N/A';
+                actionsCell.appendChild(naSpan);
+            } else if (currentUserIsAdmin)
+            {
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'delete-user-btn';
+                removeBtn.dataset.userId = member.user_id;
+                removeBtn.setAttribute('aria-label', `Remove ${profile.full_name || profile.email || 'user'}`);
+                removeBtn.textContent = 'Remove';
+                actionsCell.appendChild(removeBtn);
+            } else
+            {
+                const dashSpan = document.createElement('span');
+                dashSpan.style.color = '#ccc';
+                dashSpan.textContent = '-';
+                actionsCell.appendChild(dashSpan);
+            }
         });
-
-
 
     } catch (error)
     {
-        userListTableBody.innerHTML = `<tr><td colspan="3">Error loading users: ${error.message}</td></tr>`;
+        userListTableBody.innerHTML = '';
+        const errRow = userListTableBody.insertRow();
+        const errCell = errRow.insertCell();
+        errCell.colSpan = 3;
+        errCell.textContent = `Error loading users: ${error.message}`;
         console.error("Error fetching user list:", error);
     }
 }
@@ -265,10 +285,29 @@ function setupOnlineSearchHandlers()
 
     resultsTable.addEventListener('click', async (event) =>
     {
+        const previewBtn = event.target.closest('.preview-song-btn');
+        if (previewBtn)
+        {
+            const resultId = previewBtn.dataset.resultId;
+            if (resultId && window.songsModule && window.songsModule.previewOnlineSong)
+            {
+                window.songsModule.previewOnlineSong(resultId);
+            }
+            return;
+        }
+
         const importBtn = event.target.closest('.import-song-btn');
         if (importBtn)
         {
-            const songData = JSON.parse(importBtn.dataset.song);
+            const resultId = importBtn.dataset.resultId;
+            const songData = window.songsModule && window.songsModule.getOnlineSearchResult
+                ? window.songsModule.getOnlineSearchResult(resultId)
+                : null;
+            if (!songData)
+            {
+                console.warn('Online search result not found for id:', resultId);
+                return;
+            }
             const currentOrgId = window.activeOrganizationId;
             importBtn.disabled = true;
             importBtn.textContent = 'Importing...';
@@ -277,11 +316,26 @@ function setupOnlineSearchHandlers()
         }
     });
 
+    const closePreviewBtn = document.getElementById('close-online-preview-btn');
+    if (closePreviewBtn)
+    {
+        closePreviewBtn.addEventListener('click', () =>
+        {
+            const panel = document.getElementById('online-song-preview-panel');
+            if (panel) panel.style.display = 'none';
+        });
+    }
+
     // Close buttons
     const closeBtn = onlineSearchModal.querySelector('.close-search-online-modal-btn');
     if (closeBtn)
     {
-        closeBtn.onclick = () => { onlineSearchModal.style.display = 'none'; };
+        closeBtn.onclick = () =>
+        {
+            const panel = document.getElementById('online-song-preview-panel');
+            if (panel) panel.style.display = 'none';
+            onlineSearchModal.style.display = 'none';
+        };
     }
 }
 
@@ -332,7 +386,7 @@ async function checkDatabaseConnectivity()
     }
 }
 
-async function updateConnectionStatus(forceToast = false)
+async function updateConnectionStatus(forceToast = false, isInitial = false)
 {
     if (isConnectionCheckRunning) return;
     isConnectionCheckRunning = true;
@@ -344,7 +398,14 @@ async function updateConnectionStatus(forceToast = false)
         nextStatus = dbOk ? 'connected' : 'disconnected';
     }
 
-    if (forceToast || nextStatus !== lastConnectionStatus)
+    if (isInitial)
+    {
+        if (nextStatus === 'disconnected')
+        {
+            showConnectionToast(nextStatus);
+        }
+        lastConnectionStatus = nextStatus;
+    } else if (forceToast || nextStatus !== lastConnectionStatus)
     {
         showConnectionToast(nextStatus);
         lastConnectionStatus = nextStatus;
@@ -357,11 +418,11 @@ function setupConnectionStatusToast()
 {
     if (connectionCheckIntervalId) return;
 
-    updateConnectionStatus(true);
+    updateConnectionStatus(false, true);
 
     window.addEventListener('online', () =>
     {
-        updateConnectionStatus(true);
+        updateConnectionStatus(true, false);
         const orgId = window.activeOrganizationId || localStorage.getItem('activeOrganizationId');
         if (orgId && window.setlistModule && window.setlistModule.prefetchSetlistSongs)
         {
@@ -370,14 +431,14 @@ function setupConnectionStatusToast()
     });
     window.addEventListener('offline', () =>
     {
-        updateConnectionStatus(true);
+        updateConnectionStatus(true, false);
         if (window.setlistModule && window.setlistModule.updateTableOneWithSetlist)
         {
             window.setlistModule.updateTableOneWithSetlist();
         }
     });
 
-    connectionCheckIntervalId = setInterval(() => updateConnectionStatus(false), 60000);
+    connectionCheckIntervalId = setInterval(() => updateConnectionStatus(false, false), 60000);
 }
 
 function showUserManagementMessage(message, isError = false)

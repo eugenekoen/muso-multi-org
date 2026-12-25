@@ -10,6 +10,24 @@ const OFFLINE_CACHE_TTL_MS = 5 * 60 * 60 * 1000;
 let isPrefetchingSetlist = false;
 let activePrefetchPromise = null;
 let pendingPrefetchOrgId = null;
+const STANDARD_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+function safeSetItem(key, value)
+{
+    if (typeof window.safeStorageSet === 'function')
+    {
+        return window.safeStorageSet(key, value);
+    }
+    try
+    {
+        localStorage.setItem(key, value);
+        return true;
+    } catch (e)
+    {
+        console.warn('localStorage.setItem failed:', key, e);
+        return false;
+    }
+}
 
 function getSongCacheKey(organizationId, songIdentifier)
 {
@@ -93,7 +111,7 @@ async function prefetchSetlistSongs(organizationId)
                     cachedAt: now,
                     expiresAt: expiresAt
                 };
-                localStorage.setItem(getSongCacheKey(orgId, song.song_identifier), JSON.stringify(cachePayload));
+                safeSetItem(getSongCacheKey(orgId, song.song_identifier), JSON.stringify(cachePayload));
 
                 // Ensure setlist display names stay synced with the song database
                 currentSetlist.forEach(item =>
@@ -108,7 +126,7 @@ async function prefetchSetlistSongs(organizationId)
 
             if (setlistDisplayNamesUpdated)
             {
-                localStorage.setItem(`cachedSetlist_${orgId}`, JSON.stringify(currentSetlist));
+                safeSetItem(`cachedSetlist_${orgId}`, JSON.stringify(currentSetlist));
             }
 
             // Re-render setlist table to show cached badges
@@ -180,7 +198,7 @@ async function loadSetlistFromSupabase(organizationId)
         currentSetlist = (data && data.songs) ? data.songs : [];
 
         // Update Cache
-        localStorage.setItem(cacheKey, JSON.stringify(currentSetlist));
+        safeSetItem(cacheKey, JSON.stringify(currentSetlist));
 
     } catch (e)
     {
@@ -213,7 +231,7 @@ async function saveSetlistToSupabase()
     // If we rely only on the DB save, a refresh before the save completes (or on timeout)
     // will revert to the old cache.
     const cacheKey = `cachedSetlist_${organizationId}`;
-    localStorage.setItem(cacheKey, JSON.stringify(currentSetlist));
+    safeSetItem(cacheKey, JSON.stringify(currentSetlist));
 
     try
     {
@@ -255,24 +273,47 @@ function updateTableOneWithSetlist()
         const { songName, displayName = 'Unknown Song', key = '?' } = item || {};
         if (!songName) return;
 
-        // Check if this song has fresh cache (within 5-hour TTL)
-        let chordsBadge = '';
+        const row = tableOneBody.insertRow();
+
+        const titleCell = row.insertCell();
+        const titleLink = document.createElement('a');
+        titleLink.href = '#';
+        titleLink.className = 'song-title-link';
+        titleLink.dataset.songIdentifier = songName;
+        titleLink.dataset.contentType = 'chords';
+        titleLink.textContent = displayName;
+        titleCell.appendChild(titleLink);
+
+        const keyCell = row.insertCell();
+        keyCell.className = 'text-center selected-key';
+        keyCell.textContent = key;
+
+        const chordsCell = row.insertCell();
+        chordsCell.className = 'text-center';
+        const chordsLink = document.createElement('a');
+        chordsLink.href = '#';
+        chordsLink.dataset.songIdentifier = songName;
+        chordsLink.dataset.contentType = 'chords';
+        chordsLink.title = 'Chords';
+        const musicIcon = document.createElement('i');
+        musicIcon.className = 'fa-solid fa-music';
+        chordsLink.appendChild(musicIcon);
+        chordsCell.appendChild(chordsLink);
+
+        // Show cached dot whenever offline content exists (regardless of 5-hour TTL)
         if (orgId)
         {
             const cached = readSongCache(orgId, songName);
-            const isFresh = cached && cached.expiresAt && cached.expiresAt > Date.now();
-            if (isFresh && (cached.chordsContent || cached.lyricsContent))
+            if (cached && (cached.chordsContent || cached.lyricsContent))
             {
-                chordsBadge = ' <i class="fa-solid fa-circle cached-badge" title="Available offline"></i>';
+                const isFresh = !!(cached.expiresAt && cached.expiresAt > Date.now());
+                const badgeIcon = document.createElement('i');
+                badgeIcon.className = 'fa-solid fa-circle cached-badge';
+                badgeIcon.title = isFresh ? 'Available offline' : 'Available offline (cached earlier)';
+                chordsCell.appendChild(document.createTextNode(' '));
+                chordsCell.appendChild(badgeIcon);
             }
         }
-
-        const row = tableOneBody.insertRow();
-        row.innerHTML = `
-            <td>${displayName}</td>
-            <td class="text-center selected-key">${key}</td>
-            <td class="text-center"><a href="#" data-song-identifier="${songName}" data-content-type="chords" title="Chords"><i class="fa-solid fa-music"></i></a>${chordsBadge}</td>
-        `;
     });
 }
 
@@ -283,23 +324,80 @@ function renderSetlistUI()
     currentSetlistItemsUl.innerHTML = '';
     if (!Array.isArray(tempSetlist) || tempSetlist.length === 0)
     {
-        currentSetlistItemsUl.innerHTML = '<li>Setlist is empty.</li>';
+        const emptyLi = document.createElement('li');
+        emptyLi.textContent = 'Setlist is empty.';
+        currentSetlistItemsUl.appendChild(emptyLi);
         return;
     }
     tempSetlist.forEach((item, index) =>
     {
         const listItem = document.createElement('li');
         listItem.setAttribute('draggable', 'true');
-        listItem.dataset.index = index;
-        listItem.innerHTML = `
-            <span class="drag-handle">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-                    <path d="M2 5.5a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5zm0 5a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5z"/>
-                </svg>
-            </span>
-            <span class="song-name">${item.displayName} (${item.key})</span>
-            <button class="remove-song-btn" data-index="${index}" aria-label="Remove ${item.displayName}">Remove</button>
-        `;
+        listItem.dataset.index = String(index);
+
+        const dragHandle = document.createElement('span');
+        dragHandle.className = 'drag-handle';
+        dragHandle.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M2 5.5a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5zm0 5a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5z"/></svg>';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'song-name';
+        nameSpan.textContent = item.displayName || 'Unknown Song';
+
+        const actionsDiv = document.createElement('div');
+        actionsDiv.className = 'setlist-item-actions';
+
+        const keySelect = document.createElement('select');
+        keySelect.className = 'setlist-item-key-select';
+        keySelect.dataset.index = String(index);
+        keySelect.setAttribute('aria-label', `Key for ${item.displayName || 'song'}`);
+
+        const keyOptions = [...STANDARD_KEYS];
+        if (item.key && !keyOptions.includes(item.key))
+        {
+            keyOptions.push(item.key);
+        }
+        keyOptions.forEach(k =>
+        {
+            const opt = document.createElement('option');
+            opt.value = k;
+            opt.textContent = k;
+            if (k === item.key) opt.selected = true;
+            keySelect.appendChild(opt);
+        });
+
+        const moveUpBtn = document.createElement('button');
+        moveUpBtn.type = 'button';
+        moveUpBtn.className = 'move-up-btn';
+        moveUpBtn.dataset.index = String(index);
+        moveUpBtn.setAttribute('aria-label', 'Move up');
+        moveUpBtn.title = 'Move up';
+        moveUpBtn.textContent = '↑';
+        if (index === 0) moveUpBtn.disabled = true;
+
+        const moveDownBtn = document.createElement('button');
+        moveDownBtn.type = 'button';
+        moveDownBtn.className = 'move-down-btn';
+        moveDownBtn.dataset.index = String(index);
+        moveDownBtn.setAttribute('aria-label', 'Move down');
+        moveDownBtn.title = 'Move down';
+        moveDownBtn.textContent = '↓';
+        if (index === tempSetlist.length - 1) moveDownBtn.disabled = true;
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'remove-song-btn';
+        removeBtn.dataset.index = String(index);
+        removeBtn.setAttribute('aria-label', `Remove ${item.displayName || 'song'}`);
+        removeBtn.textContent = 'Remove';
+
+        actionsDiv.appendChild(keySelect);
+        actionsDiv.appendChild(moveUpBtn);
+        actionsDiv.appendChild(moveDownBtn);
+        actionsDiv.appendChild(removeBtn);
+
+        listItem.appendChild(dragHandle);
+        listItem.appendChild(nameSpan);
+        listItem.appendChild(actionsDiv);
         currentSetlistItemsUl.appendChild(listItem);
     });
 }

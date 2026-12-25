@@ -26,7 +26,7 @@ async function populateKeyManagerModal()
 
         if (!organizations || organizations.length === 0)
         {
-            orgTableBody.innerHTML = '<tr><td colspan="5">No organizations found.</td></tr>';
+            orgTableBody.innerHTML = '<tr><td colspan="4">No organizations found.</td></tr>';
             return;
         }
 
@@ -38,39 +38,90 @@ async function populateKeyManagerModal()
             const toggleBtnText = org.is_disabled ? 'Enable' : 'Disable';
             const toggleBtnColor = org.is_disabled ? '#4CAF50' : '#f44336';
 
-            row.innerHTML = `
-                <td class="name-col">${org.name}</td>
-                <td class="code-col">
-                    <input type="text" class="org-code-input" data-org-id="${org.id}" value="${org.signup_code || ''}">
-                </td>
-                <td class="status-col">
-                    <span style="color: ${statusColor}; font-weight: bold;">${statusText}</span>
-                </td>
-                <td class="actions-col">
-                    <div class="action-dropdown">
-                        <button class="action-dropdown-btn" onclick="toggleActionDropdown(this)">
-                            Actions <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i>
-                        </button>
-                        <div class="action-dropdown-content">
-                            <button class="update-org-code-btn" data-org-id="${org.id}">
-                                <i class="fa-solid fa-save"></i> Update Code
-                            </button>
-                            <button class="toggle-org-status-btn" data-org-id="${org.id}" style="color: ${toggleBtnColor};">
-                                <i class="fa-solid fa-power-off"></i> ${toggleBtnText}
-                            </button>
-                            <button class="delete-org-btn text-danger" data-org-id="${org.id}">
-                                <i class="fa-solid fa-trash"></i> Delete
-                            </button>
-                        </div>
-                    </div>
-                </td>
-            `;
+            const nameCell = row.insertCell();
+            nameCell.className = 'name-col';
+            nameCell.textContent = org.name || '';
+
+            const codeCell = row.insertCell();
+            codeCell.className = 'code-col';
+            const codeInput = document.createElement('input');
+            codeInput.type = 'text';
+            codeInput.className = 'org-code-input';
+            codeInput.dataset.orgId = org.id;
+            codeInput.value = org.signup_code || '';
+            codeCell.appendChild(codeInput);
+
+            const statusCell = row.insertCell();
+            statusCell.className = 'status-col';
+            const statusSpan = document.createElement('span');
+            statusSpan.style.color = statusColor;
+            statusSpan.style.fontWeight = 'bold';
+            statusSpan.textContent = statusText;
+            statusCell.appendChild(statusSpan);
+
+            const actionsCell = row.insertCell();
+            actionsCell.className = 'actions-col';
+            const dropdown = document.createElement('div');
+            dropdown.className = 'action-dropdown';
+
+            const dropdownBtn = document.createElement('button');
+            dropdownBtn.type = 'button';
+            dropdownBtn.className = 'action-dropdown-btn';
+            dropdownBtn.appendChild(document.createTextNode('Actions '));
+            const chevronIcon = document.createElement('i');
+            chevronIcon.className = 'fa-solid fa-chevron-down';
+            chevronIcon.style.fontSize = '10px';
+            dropdownBtn.appendChild(chevronIcon);
+            dropdownBtn.addEventListener('click', () => toggleActionDropdown(dropdownBtn));
+
+            const dropdownContent = document.createElement('div');
+            dropdownContent.className = 'action-dropdown-content';
+
+            const updateBtn = document.createElement('button');
+            updateBtn.type = 'button';
+            updateBtn.className = 'update-org-code-btn';
+            updateBtn.dataset.orgId = org.id;
+            const saveIcon = document.createElement('i');
+            saveIcon.className = 'fa-solid fa-save';
+            updateBtn.appendChild(saveIcon);
+            updateBtn.appendChild(document.createTextNode(' Update Code'));
+
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.className = 'toggle-org-status-btn';
+            toggleBtn.dataset.orgId = org.id;
+            toggleBtn.style.color = toggleBtnColor;
+            const powerIcon = document.createElement('i');
+            powerIcon.className = 'fa-solid fa-power-off';
+            toggleBtn.appendChild(powerIcon);
+            toggleBtn.appendChild(document.createTextNode(` ${toggleBtnText}`));
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.className = 'delete-org-btn text-danger';
+            deleteBtn.dataset.orgId = org.id;
+            const trashIcon = document.createElement('i');
+            trashIcon.className = 'fa-solid fa-trash';
+            deleteBtn.appendChild(trashIcon);
+            deleteBtn.appendChild(document.createTextNode(' Delete'));
+
+            dropdownContent.appendChild(updateBtn);
+            dropdownContent.appendChild(toggleBtn);
+            dropdownContent.appendChild(deleteBtn);
+            dropdown.appendChild(dropdownBtn);
+            dropdown.appendChild(dropdownContent);
+            actionsCell.appendChild(dropdown);
         });
 
     } catch (error)
     {
         console.error("Error fetching organizations:", error);
-        orgTableBody.innerHTML = `<tr><td colspan="3" style="color: red;">Error: ${error.message}</td></tr>`;
+        orgTableBody.innerHTML = '';
+        const errRow = orgTableBody.insertRow();
+        const errCell = errRow.insertCell();
+        errCell.colSpan = 4;
+        errCell.style.color = 'red';
+        errCell.textContent = `Error: ${error.message}`;
     }
 }
 

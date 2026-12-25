@@ -4,6 +4,24 @@
  */
 
 const THEME_KEY = 'muso-theme';
+let isLoadingCalendarToken = false;
+
+function safeSetThemeStorage(key, value)
+{
+    if (typeof window.safeStorageSet === 'function')
+    {
+        return window.safeStorageSet(key, value);
+    }
+    try
+    {
+        localStorage.setItem(key, value);
+        return true;
+    } catch (e)
+    {
+        console.warn('localStorage.setItem failed:', key, e);
+        return false;
+    }
+}
 
 /**
  * Applies a theme class to the body element
@@ -15,7 +33,7 @@ function applyTheme(theme)
     {
         document.body.classList.add(`theme-${theme}`);
     }
-    localStorage.setItem(THEME_KEY, theme || 'light');
+    safeSetThemeStorage(THEME_KEY, theme || 'light');
 
     // Update the radio button in the modal
     const radio = document.querySelector(`input[name="theme"][value="${theme || 'light'}"]`);
@@ -67,11 +85,14 @@ async function openPreferencesModal()
  */
 async function loadUserCalendarToken()
 {
+    if (isLoadingCalendarToken) return;
+
     const supabaseClient = window.getSupabaseClient();
     const feedInput = document.getElementById('pref-calendar-feed-url');
 
     if (!supabaseClient || !feedInput) return;
 
+    isLoadingCalendarToken = true;
     try
     {
         const { data: { user } } = await supabaseClient.auth.getUser();
@@ -102,6 +123,9 @@ async function loadUserCalendarToken()
     } catch (err)
     {
         console.error('Error loading calendar token:', err);
+    } finally
+    {
+        isLoadingCalendarToken = false;
     }
 }
 
@@ -267,7 +291,7 @@ function handleThemeChange(theme)
  */
 function handleSongThemeChange(theme)
 {
-    localStorage.setItem('muso-song-theme', theme || 'auto');
+    safeSetThemeStorage('muso-song-theme', theme || 'auto');
     showPrefsMessage(`Song view theme changed to ${theme === 'midnight-blue' ? 'Midnight' : theme === 'auto' ? 'Match App Theme' : theme.charAt(0).toUpperCase() + theme.slice(1)}.`);
 }
 

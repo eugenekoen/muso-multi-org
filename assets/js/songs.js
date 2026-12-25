@@ -4,6 +4,29 @@
  */
 
 let allSongsData = [];
+const onlineSearchResults = new Map();
+
+function canEditSongs()
+{
+    return Boolean(window.authModule && window.authModule.canEditActiveOrg && window.authModule.canEditActiveOrg());
+}
+
+function safeSetItem(key, value)
+{
+    if (typeof window.safeStorageSet === 'function')
+    {
+        return window.safeStorageSet(key, value);
+    }
+    try
+    {
+        localStorage.setItem(key, value);
+        return true;
+    } catch (e)
+    {
+        console.warn('localStorage.setItem failed:', key, e);
+        return false;
+    }
+}
 
 async function populateSongDatabaseTable(organizationId)
 {
@@ -63,7 +86,7 @@ async function populateSongDatabaseTable(organizationId)
 
         // Update Cache
         allSongsData = data.map(song => ({ identifier: song.song_identifier, displayName: song.display_name }));
-        localStorage.setItem(cacheKey, JSON.stringify(allSongsData));
+        safeSetItem(cacheKey, JSON.stringify(allSongsData));
 
         renderSongTable(); // Re-render with fresh data
 
@@ -101,8 +124,7 @@ function renderSongTable()
         tableTwoBody.innerHTML = '<tr><td colspan="3" class="text-center">No songs found in the database.</td></tr>';
         return;
     }
-    const currentUserRole = window.authModule ? window.authModule.getCurrentUserRole() : null;
-    const canEdit = !!(currentUserRole && String(currentUserRole).toLowerCase() === 'admin');
+    const canEdit = canEditSongs();
 
     // Toggle Header Visibility
     const editHeader = document.querySelector('#tabletwo thead .edit-col');
@@ -114,17 +136,38 @@ function renderSongTable()
     allSongsData.forEach(song =>
     {
         const row = tableTwoBody.insertRow();
-        const safeDisplayNameAttr = String(song.displayName || '').replace(/"/g, '&quot;');
 
-        row.innerHTML = `
-            <td>${song.displayName}</td>
-            <td class="edit-col text-center" style="${canEdit ? '' : 'display:none'}">
-                <a href="#" class="edit-btn" data-song-identifier="${song.identifier}" data-display-name="${safeDisplayNameAttr}">Edit</a>
-            </td>
-            <td class="text-center">
-                <a href="#" data-song-identifier="${song.identifier}" data-content-type="chords" title="Chords"><i class="fa-solid fa-music"></i></a>
-            </td>
-        `;
+        const titleCell = row.insertCell();
+        const titleLink = document.createElement('a');
+        titleLink.href = '#';
+        titleLink.className = 'song-title-link';
+        titleLink.dataset.songIdentifier = song.identifier || '';
+        titleLink.dataset.contentType = 'chords';
+        titleLink.textContent = song.displayName || '';
+        titleCell.appendChild(titleLink);
+
+        const editCell = row.insertCell();
+        editCell.className = 'edit-col text-center';
+        if (!canEdit) editCell.style.display = 'none';
+        const editLink = document.createElement('a');
+        editLink.href = '#';
+        editLink.className = 'edit-btn';
+        editLink.dataset.songIdentifier = song.identifier || '';
+        editLink.dataset.displayName = song.displayName || '';
+        editLink.textContent = 'Edit';
+        editCell.appendChild(editLink);
+
+        const chordsCell = row.insertCell();
+        chordsCell.className = 'text-center';
+        const chordsLink = document.createElement('a');
+        chordsLink.href = '#';
+        chordsLink.dataset.songIdentifier = song.identifier || '';
+        chordsLink.dataset.contentType = 'chords';
+        chordsLink.title = 'Chords';
+        const musicIcon = document.createElement('i');
+        musicIcon.className = 'fa-solid fa-music';
+        chordsLink.appendChild(musicIcon);
+        chordsCell.appendChild(chordsLink);
     });
 
     // Re-apply search filter if user has text in the search input
@@ -161,12 +204,23 @@ async function openEditModal(songIdentifier, displayName)
         editSongDisplayName.value = displayName;
     }
 
+    // Reset live preview box and soft line-length hint
+    const editPreviewBox = document.getElementById('edit-song-preview-box');
+    if (editPreviewBox)
+    {
+        editPreviewBox.style.display = 'none';
+        editPreviewBox.innerHTML = '';
+    }
+    const editLineHint = document.getElementById('edit-chords-line-hint');
+    if (editLineHint)
+    {
+        editLineHint.textContent = '';
+    }
+
     // Reset delete button state and visibility based on role
     if (deleteSongBtn)
     {
-        const currentUserRole = window.authModule ? window.authModule.getCurrentUserRole() : null;
-        const isAdmin = !!(currentUserRole && String(currentUserRole).toLowerCase() === 'admin');
-        if (isAdmin)
+        if (canEditSongs())
         {
             deleteSongBtn.style.display = 'inline-block';
             deleteSongBtn.disabled = false;
@@ -276,7 +330,7 @@ async function saveSongChanges()
 
         if (orgId)
         {
-            localStorage.setItem(cacheKey, JSON.stringify(cachePayload));
+            safeSetItem(cacheKey, JSON.stringify(cachePayload));
             console.log('Offline cache updated for song:', songIdentifier);
 
             // Also update local allSongsData cache immediately
@@ -287,7 +341,7 @@ async function saveSongChanges()
                     s.displayName = newDisplayName;
                 }
             });
-            localStorage.setItem(`cachedSongs_${orgId}`, JSON.stringify(allSongsData));
+            safeSetItem(`cachedSongs_${orgId}`, JSON.stringify(allSongsData));
             renderSongTable();
         }
 
@@ -313,7 +367,7 @@ async function saveSongChanges()
                 await window.setlistModule.saveSetlistToSupabase();
 
                 // Explicitly ensure the edited song's offline cache has the newly saved content
-                localStorage.setItem(cacheKey, JSON.stringify(cachePayload));
+                safeSetItem(cacheKey, JSON.stringify(cachePayload));
 
                 // Refresh setlist table to update cached badges and display name
                 window.setlistModule.updateTableOneWithSetlist();
@@ -345,9 +399,7 @@ async function deleteSong()
     const editSongMsg = document.getElementById('edit-song-msg');
 
     // Security check
-    const currentUserRole = window.authModule ? window.authModule.getCurrentUserRole() : null;
-    const isAdmin = !!(currentUserRole && String(currentUserRole).toLowerCase() === 'admin');
-    if (!isAdmin)
+    if (!canEditSongs())
     {
         alert('You do not have permission to delete songs.');
         return;
@@ -437,8 +489,20 @@ PASTE SONG HERE (with 2 spacings on left)
     addSongErrorMsg.textContent = '';
     newSongDisplayNameInput.value = '';
     newSongIdentifierInput.value = '';
+    newSongIdentifierInput.dataset.manualEdit = 'false';
     newSongChordsTextarea.value = SONG_TEMPLATE;
     newSongLyricsTextarea.value = '';
+    const addPreviewBox = document.getElementById('add-song-preview-box');
+    if (addPreviewBox)
+    {
+        addPreviewBox.style.display = 'none';
+        addPreviewBox.innerHTML = '';
+    }
+    const addLineHint = document.getElementById('add-chords-line-hint');
+    if (addLineHint)
+    {
+        addLineHint.textContent = '';
+    }
     const newSongShared = document.getElementById('new-song-shared');
     if (newSongShared) newSongShared.value = 'false';
     addSongModal.style.display = 'block';
@@ -511,11 +575,70 @@ async function saveNewSong(organizationId)
 
 
 
+function getOnlineSearchResult(resultId)
+{
+    return onlineSearchResults.get(resultId) || null;
+}
+
+function previewOnlineSong(resultId)
+{
+    const song = getOnlineSearchResult(resultId);
+    const panel = document.getElementById('online-song-preview-panel');
+    const titleEl = document.getElementById('online-preview-title');
+    const contentEl = document.getElementById('online-preview-content');
+
+    if (!song || !panel || !titleEl || !contentEl) return;
+
+    // Remove any previously rendered transpose bar directly preceding contentEl
+    const prevSibling = contentEl.previousElementSibling;
+    if (prevSibling && prevSibling.classList.contains('transpose-keys'))
+    {
+        prevSibling.remove();
+    }
+
+    titleEl.textContent = song.display_name || 'Song Preview';
+    panel.style.display = 'block';
+
+    const hasChords = !!(song.chords_content && song.chords_content.trim());
+    const rawContent = hasChords ? song.chords_content : (song.lyrics_content || '');
+
+    if (hasChords && window.musoTransposer && typeof window.musoTransposer.init === 'function')
+    {
+        let startKey = 'C';
+        let displayText = rawContent;
+        if (typeof window.musoTransposer.detectSongKey === 'function')
+        {
+            const detectedInfo = window.musoTransposer.detectSongKey(rawContent);
+            if (detectedInfo && detectedInfo.detected)
+            {
+                startKey = detectedInfo.key || 'C';
+                const lines = rawContent.split(/\r?\n/);
+                displayText = lines.slice(detectedInfo.contentStartIndex).join('\n');
+            }
+        }
+        contentEl.textContent = displayText;
+        window.musoTransposer.init(contentEl, { key: startKey });
+    } else
+    {
+        contentEl.textContent = rawContent || 'No chart content available for this song.';
+    }
+
+    try
+    {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (_) { }
+}
+
 async function searchOnlineSongs(query, currentOrgId)
 {
     const supabaseClient = window.getSupabaseClient();
     const resultsTableBody = document.querySelector('#online-search-results-table tbody');
     if (!supabaseClient || !resultsTableBody) return;
+
+    onlineSearchResults.clear();
+
+    const previewPanel = document.getElementById('online-song-preview-panel');
+    if (previewPanel) previewPanel.style.display = 'none';
 
     if (!query || query.length < 2)
     {
@@ -547,15 +670,43 @@ async function searchOnlineSongs(query, currentOrgId)
         resultsTableBody.innerHTML = '';
         data.forEach((song, index) =>
         {
+            const resultId = `res-${index}`;
+            onlineSearchResults.set(resultId, song);
+
             const row = resultsTableBody.insertRow();
-            row.innerHTML = `
-                <td>${song.display_name}</td>
-                <td class="text-center">Version ${index + 1}</td>
-                <td class="text-center">
-                    <button class="import-song-btn modal-btn" style="padding: 5px 10px; font-size: 12px;" 
-                        data-song='${JSON.stringify(song).replace(/'/g, "&apos;")}'>Add to my Database</button>
-                </td>
-            `;
+
+            const nameCell = row.insertCell();
+            nameCell.textContent = song.display_name || '';
+
+            const versionCell = row.insertCell();
+            versionCell.className = 'text-center';
+            versionCell.textContent = `Version ${index + 1}`;
+
+            const actionCell = row.insertCell();
+            actionCell.className = 'text-center';
+            actionCell.style.display = 'flex';
+            actionCell.style.gap = '6px';
+            actionCell.style.justifyContent = 'center';
+            actionCell.style.flexWrap = 'wrap';
+
+            const previewBtn = document.createElement('button');
+            previewBtn.type = 'button';
+            previewBtn.className = 'preview-song-btn modal-btn btn-secondary';
+            previewBtn.style.padding = '5px 10px';
+            previewBtn.style.fontSize = '12px';
+            previewBtn.dataset.resultId = resultId;
+            previewBtn.textContent = 'Preview';
+
+            const importBtn = document.createElement('button');
+            importBtn.type = 'button';
+            importBtn.className = 'import-song-btn modal-btn';
+            importBtn.style.padding = '5px 10px';
+            importBtn.style.fontSize = '12px';
+            importBtn.dataset.resultId = resultId;
+            importBtn.textContent = 'Add to my Database';
+
+            actionCell.appendChild(previewBtn);
+            actionCell.appendChild(importBtn);
         });
 
     } catch (error)
@@ -579,8 +730,8 @@ async function importSongFromOnline(song, organizationId)
     try
     {
         // 1. Determine a unique name/identifier for the local database
-        let baseDisplayName = song.display_name;
-        let baseIdentifier = song.song_identifier;
+        let baseDisplayName = song.display_name || 'Untitled Song';
+        let baseIdentifier = song.song_identifier || (window.slugifySongTitle ? window.slugifySongTitle(baseDisplayName) : 'song');
 
         // Remove existing version suffix if any (though usually we add it)
         baseDisplayName = baseDisplayName.replace(/\s- v\d+$/, '');
@@ -594,15 +745,24 @@ async function importSongFromOnline(song, organizationId)
 
         if (checkError) throw checkError;
 
+        const existingSet = new Set(
+            (existingSongs || [])
+                .map(s => (s.song_identifier || '').toLowerCase())
+                .filter(Boolean)
+        );
+
         let finalDisplayName = baseDisplayName;
         let finalIdentifier = baseIdentifier;
 
-        if (existingSongs && existingSongs.length > 0)
+        if (existingSet.has(baseIdentifier.toLowerCase()))
         {
-            // If the exact identifier exists, or similar ones, append a version
-            // We use the count of matches to determine the version number
-            finalDisplayName = `${baseDisplayName} - v${existingSongs.length}`;
-            finalIdentifier = `${baseIdentifier}-v${existingSongs.length}`;
+            let v = 2;
+            while (existingSet.has(`${baseIdentifier}-v${v}`.toLowerCase()))
+            {
+                v++;
+            }
+            finalDisplayName = `${baseDisplayName} - v${v}`;
+            finalIdentifier = `${baseIdentifier}-v${v}`;
         }
 
         // 2. Insert into local organization
@@ -647,5 +807,7 @@ window.songsModule = {
     saveNewSong,
     searchOnlineSongs,
     importSongFromOnline,
+    getOnlineSearchResult,
+    previewOnlineSong,
     getAllSongsData: () => allSongsData
 };

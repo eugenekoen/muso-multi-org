@@ -3,8 +3,39 @@
  * Handles user authentication (login, signup, logout)
  */
 
+const MASTER_ADMIN_EMAIL = 'eugenekoenn@gmail.com';
 let currentUserRole = null;
 let currentUserName = null;
+let isMasterAdminUser = false;
+
+function getAppBaseUrl()
+{
+    if (typeof window !== 'undefined' && window.location && (window.location.protocol === 'http:' || window.location.protocol === 'https:'))
+    {
+        return window.location.origin;
+    }
+    return 'https://mihn.co.za';
+}
+
+function isMasterAdmin()
+{
+    return isMasterAdminUser;
+}
+
+function isOrgAdmin()
+{
+    return String(currentUserRole || '').toLowerCase() === 'admin';
+}
+
+function canEditActiveOrg()
+{
+    return (isOrgAdmin() || isMasterAdmin()) && !!window.activeOrganizationId;
+}
+
+function canManageUsers()
+{
+    return (isOrgAdmin() || isMasterAdmin()) && !!window.activeOrganizationId;
+}
 
 /**
  * Fetches the user's full name from the profiles table
@@ -91,38 +122,13 @@ async function signUpUser(name, email, password)
 {
     const supabaseClient = window.getSupabaseClient();
 
-    // FIRST: Check if email already exists BEFORE calling signUp
-    // This prevents Supabase from sending multiple confirmation emails
-    try
-    {
-        const { data: emailExists, error: checkError } = await supabaseClient
-            .rpc('check_email_exists', { check_email: email });
-
-        if (checkError)
-        {
-            console.error('Error checking email existence:', checkError);
-            // Continue with signup if check fails (graceful degradation)
-        } else if (emailExists)
-        {
-            console.log('Email already registered - prevented duplicate signup attempt');
-            return {
-                data: null,
-                error: { message: 'This email is already registered. Please log in instead, or use password reset if you forgot your password.' }
-            };
-        }
-    } catch (checkErr)
-    {
-        console.error('Exception checking email:', checkErr);
-        // Continue with signup if check fails (graceful degradation)
-    }
-
     // Sign up the user in Auth
     // Note: Supabase will return the user with an empty identities array if email already exists
     const { data, error } = await supabaseClient.auth.signUp({
         email: email,
         password: password,
         options: {
-            emailRedirectTo: 'https://mihn.co.za/?confirmed=true',
+            emailRedirectTo: `${getAppBaseUrl()}/?confirmed=true`,
             data: {
                 full_name: name
             }
@@ -151,16 +157,13 @@ async function signUpUser(name, email, password)
         }
     }
 
-    // If signup was successful, attempt to create the profile row via server RPC.
-    // The RPC runs as security-definer (postgres owner) so it can bypass RLS
-    // and create the profile even if we don't have an active session yet.
-    if (data.user && !error)
+    // Only call create_profile_for_current_user if an active session exists;
+    // otherwise the database trigger creates the profile safely.
+    if (data?.user && data?.session && !error)
     {
         try
         {
             console.log('signUpUser: calling create_profile_for_current_user RPC for user', data.user.id);
-            // Note: we use the user's id from the signup response, and the RPC will use auth.uid()
-            // which should be set during the RPC execution context.
             const { error: rpcErr } = await supabaseClient.rpc('create_profile_for_current_user');
             if (rpcErr)
             {
@@ -183,7 +186,7 @@ async function sendResetPasswordEmail(email)
 {
     const supabaseClient = window.getSupabaseClient();
     const { data, error } = await supabaseClient.auth.resetPasswordForEmail(email, {
-        redirectTo: 'https://mihn.co.za/',
+        redirectTo: `${getAppBaseUrl()}/`,
     });
     return { data, error };
 }
@@ -207,6 +210,10 @@ async function updateAuthState(user)
     const userManagementBtn = document.getElementById('user-management-btn');
     const keyManagerBtn = document.getElementById('key-manager-btn');
     const searchOnlineBtn = document.getElementById('search-online-btn');
+    const switchChurchBtn = document.getElementById('switch-church-btn');
+    const prefsBtn = document.getElementById('user-preferences-btn');
+    const scheduleManagerBtn = document.getElementById('schedule-manager-btn');
+    const viewScheduleBtn = document.getElementById('view-schedule-btn');
 
     document.body.classList.toggle('logged-in', !!user);
 
@@ -218,20 +225,23 @@ async function updateAuthState(user)
 
     if (user)
     {
-        loginModalBtn.style.display = 'none';
-        signupModalBtn.style.display = 'none';
+        isMasterAdminUser = (user?.email || '').toLowerCase() === MASTER_ADMIN_EMAIL;
+
+        if (loginModalBtn) loginModalBtn.style.display = 'none';
+        if (signupModalBtn) signupModalBtn.style.display = 'none';
 
         // Reset logout button if it was stuck
-        logoutBtn.style.display = 'inline-block';
-        logoutBtn.textContent = 'Logout';
-        logoutBtn.disabled = false;
+        if (logoutBtn)
+        {
+            logoutBtn.style.display = 'inline-block';
+            logoutBtn.textContent = 'Logout';
+            logoutBtn.disabled = false;
+        }
 
         // Show the switch church button when logged in
-        const switchChurchBtn = document.getElementById('switch-church-btn');
         if (switchChurchBtn) switchChurchBtn.style.display = 'inline-block';
 
         // Show the preferences gear button
-        const prefsBtn = document.getElementById('user-preferences-btn');
         if (prefsBtn) prefsBtn.style.display = 'flex';
 
         // Fetch and set the user's name
@@ -242,30 +252,28 @@ async function updateAuthState(user)
         // We just ensure the basic state is "logged in" here
     } else
     {
-        loginModalBtn.style.display = 'inline-block';
-        signupModalBtn.style.display = 'inline-block';
-        logoutBtn.style.display = 'none';
+        isMasterAdminUser = false;
+
+        if (loginModalBtn) loginModalBtn.style.display = 'inline-block';
+        if (signupModalBtn) signupModalBtn.style.display = 'inline-block';
+        if (logoutBtn) logoutBtn.style.display = 'none';
 
         // Hide the switch church button when logged out
-        const switchChurchBtn = document.getElementById('switch-church-btn');
         if (switchChurchBtn) switchChurchBtn.style.display = 'none';
 
         // Hide the preferences gear button
-        const prefsBtn = document.getElementById('user-preferences-btn');
         if (prefsBtn) prefsBtn.style.display = 'none';
 
         currentUserRole = null;
         currentUserName = null;
         updateNavUserInfo();
-        manageSetlistBtn.style.display = 'none';
-        addSongBtnTrigger.style.display = 'none';
-        userManagementBtn.style.display = 'none';
+        if (manageSetlistBtn) manageSetlistBtn.style.display = 'none';
+        if (addSongBtnTrigger) addSongBtnTrigger.style.display = 'none';
+        if (userManagementBtn) userManagementBtn.style.display = 'none';
         if (searchOnlineBtn) searchOnlineBtn.style.display = 'none';
         if (keyManagerBtn) keyManagerBtn.style.display = 'none';
 
         // Hide Schedule Manager Buttons
-        const scheduleManagerBtn = document.getElementById('schedule-manager-btn');
-        const viewScheduleBtn = document.getElementById('view-schedule-btn');
         if (scheduleManagerBtn) scheduleManagerBtn.style.display = 'none';
         if (viewScheduleBtn) viewScheduleBtn.style.display = 'none';
     }
@@ -302,6 +310,10 @@ window.authModule = {
     sendResetPasswordEmail,
     updatePassword,
     updateNavUserInfo,
+    isMasterAdmin,
+    isOrgAdmin,
+    canEditActiveOrg,
+    canManageUsers,
     getCurrentUserRole: () => currentUserRole,
     getCurrentUserName: () => currentUserName,
     setCurrentUserName: (name) => { currentUserName = name; }
@@ -349,7 +361,13 @@ function updateUIForRole(isLoggedIn)
         // Logged out state handled in updateAuthState, but safety here:
         if (manageSetlistBtn) manageSetlistBtn.style.display = 'none';
         if (addSongBtnTrigger) addSongBtnTrigger.style.display = 'none';
+        if (searchOnlineBtn) searchOnlineBtn.style.display = 'none';
         if (userManagementBtn) userManagementBtn.style.display = 'none';
+        if (keyManagerBtn) keyManagerBtn.style.display = 'none';
+        const scheduleManagerBtn = document.getElementById('schedule-manager-btn');
+        const viewScheduleBtn = document.getElementById('view-schedule-btn');
+        if (scheduleManagerBtn) scheduleManagerBtn.style.display = 'none';
+        if (viewScheduleBtn) viewScheduleBtn.style.display = 'none';
         return;
     }
 
@@ -365,29 +383,28 @@ function updateUIForRole(isLoggedIn)
     supabaseClient.auth.getSession().then(({ data: { session } }) =>
     {
         const user = session?.user;
-        const isMasterAdmin = user?.email === 'eugenekoenn@gmail.com';
+        isMasterAdminUser = (user?.email || '').toLowerCase() === MASTER_ADMIN_EMAIL;
 
-        // Case-insensitive check to be safe
-        const role = currentUserRole ? currentUserRole.toLowerCase() : '';
-        const isAdmin = (role === 'admin');
+        const masterAdmin = isMasterAdmin();
+        const isAdmin = isOrgAdmin();
+        const hasActiveOrg = !!window.activeOrganizationId;
+        const canEdit = canEditActiveOrg();
+        const canManage = canManageUsers();
 
-        // Super Admin (eugenekoenn@gmail.com) gets admin permissions if ANY organization is selected
-        const canEdit = isAdmin || (isMasterAdmin && window.activeOrganizationId);
-
-        console.log(`UpdateUIForRole: Role='${currentUserRole}', IsAdmin=${isAdmin}, IsMasterAdmin=${isMasterAdmin}, ActiveOrg=${window.activeOrganizationId}`);
+        console.log(`UpdateUIForRole: Role='${currentUserRole}', IsAdmin=${isAdmin}, IsMasterAdmin=${masterAdmin}, ActiveOrg=${window.activeOrganizationId}`);
 
         if (manageSetlistBtn) manageSetlistBtn.style.display = canEdit ? 'inline-block' : 'none';
         if (addSongBtnTrigger) addSongBtnTrigger.style.display = canEdit ? 'inline-block' : 'none';
         if (searchOnlineBtn) searchOnlineBtn.style.display = canEdit ? 'inline-block' : 'none';
-        if (userManagementBtn) userManagementBtn.style.display = (isAdmin || isMasterAdmin) && window.activeOrganizationId ? 'inline-block' : 'none';
-        if (keyManagerBtn) keyManagerBtn.style.display = isMasterAdmin ? 'inline-block' : 'none';
+        if (userManagementBtn) userManagementBtn.style.display = canManage ? 'inline-block' : 'none';
+        if (keyManagerBtn) keyManagerBtn.style.display = masterAdmin ? 'inline-block' : 'none';
 
         // Schedule Manager Logic
         const scheduleManagerBtn = document.getElementById('schedule-manager-btn');
         const viewScheduleBtn = document.getElementById('view-schedule-btn');
 
-        // Admin sees "Schedule Manager", Non-Admin (but logged in) sees "View Schedule"
-        if (scheduleManagerBtn) scheduleManagerBtn.style.display = isAdmin && window.activeOrganizationId ? 'inline-block' : 'none';
-        if (viewScheduleBtn) viewScheduleBtn.style.display = !isAdmin && window.activeOrganizationId ? 'inline-block' : 'none';
+        // Admin or Master Admin sees "Schedule Manager", Non-Admin (but logged in) sees "View Schedule"
+        if (scheduleManagerBtn) scheduleManagerBtn.style.display = (isAdmin || masterAdmin) && hasActiveOrg ? 'inline-block' : 'none';
+        if (viewScheduleBtn) viewScheduleBtn.style.display = !(isAdmin || masterAdmin) && hasActiveOrg ? 'inline-block' : 'none';
     });
 }

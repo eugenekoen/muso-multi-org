@@ -10,6 +10,26 @@ let organizationMembers = [];
 let customColumns = []; // [{name: 'Lighting', type: 'single'}]
 let availableYears = [2024, 2025, 2026]; // Default fallback
 
+function esc(str)
+{
+    if (typeof window.escapeHtml === 'function')
+    {
+        return window.escapeHtml(str);
+    }
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function canEditSchedule()
+{
+    return Boolean(window.authModule && window.authModule.canEditActiveOrg && window.authModule.canEditActiveOrg());
+}
+
 
 
 /**
@@ -139,7 +159,7 @@ async function loadQuarterSchedules(organizationId, year, quarter)
     {
         const { data: org, error: orgError } = await supabaseClient
             .from('organizations')
-            .select('custom_schedule_roles')
+            .select('custom_schedule_roles, available_years')
             .eq('id', organizationId)
             .maybeSingle();
 
@@ -206,22 +226,33 @@ async function saveSchedule(scheduleData)
 
     try
     {
+        const payload = {
+            organization_id: organizationId,
+            service_date: scheduleData.date,
+            leader_id: scheduleData.leader || null,
+            custom_roles: scheduleData.custom || {}
+        };
+
+        // Only include legacy columns when explicitly provided so editing a card never wipes them
+        ['bass', 'keys', 'piano', 'drums', 'sound', 'av'].forEach(role =>
+        {
+            if (Object.prototype.hasOwnProperty.call(scheduleData, role))
+            {
+                payload[`${role}_id`] = scheduleData[role] || null;
+            }
+        });
+
+        ['guitar', 'vocals'].forEach(role =>
+        {
+            if (Object.prototype.hasOwnProperty.call(scheduleData, role))
+            {
+                payload[`${role}_ids`] = Array.isArray(scheduleData[role]) ? scheduleData[role] : [];
+            }
+        });
+
         const { error } = await supabaseClient
             .from('service_schedules')
-            .upsert({
-                organization_id: organizationId,
-                service_date: scheduleData.date,
-                leader_id: scheduleData.leader || null,
-                bass_id: scheduleData.bass || null,
-                keys_id: scheduleData.keys || null,
-                piano_id: scheduleData.piano || null,
-                drums_id: scheduleData.drums || null,
-                sound_id: scheduleData.sound || null,
-                av_id: scheduleData.av || null,
-                guitar_ids: scheduleData.guitar || [],
-                vocals_ids: scheduleData.vocals || [],
-                custom_roles: scheduleData.custom || {}
-            }, { onConflict: 'organization_id, service_date' });
+            .upsert(payload, { onConflict: 'organization_id, service_date' });
 
         if (error) throw error;
 
@@ -282,9 +313,8 @@ async function renderScheduleCards()
 
     const sundays = getQuarterSundays(currentYear, currentQuarter);
     const isPast = isQuarterPast(currentYear, currentQuarter);
-    const currentUserRole = window.authModule ? window.authModule.getCurrentUserRole() : null;
-    const isAdmin = !!(currentUserRole && String(currentUserRole).toLowerCase() === 'admin');
-    const isReadOnly = isPast || !isAdmin;
+    const canEdit = canEditSchedule();
+    const isReadOnly = isPast || !canEdit;
 
     container.innerHTML = '';
 
@@ -367,10 +397,9 @@ function createScheduleCard(date, schedule, isReadOnly)
         </div>
     `;
 
-    // Add "Add Column" button if Admin
-    const userRole = (window.authModule && window.authModule.getCurrentUserRole() || '').toLowerCase();
-    const isAdmin = userRole === 'admin';
-    if (!isReadOnly && isAdmin)
+    // Add "Add Column" button if Admin/Master Admin
+    const canEdit = canEditSchedule();
+    if (!isReadOnly && canEdit)
     {
         const addWrapper = document.createElement('div');
         addWrapper.className = 'add-role-wrapper';
@@ -384,6 +413,20 @@ function createScheduleCard(date, schedule, isReadOnly)
         addWrapper.appendChild(addBtn);
         card.querySelector('.schedule-roles').appendChild(addWrapper);
     }
+
+    // Delegated click handler for deleting global custom roles
+    card.addEventListener('click', (e) =>
+    {
+        const btn = e.target.closest('.delete-role-btn');
+        if (!btn || !card.contains(btn)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const roleName = btn.dataset.roleName;
+        if (roleName)
+        {
+            deleteCustomRoleGlobal(roleName);
+        }
+    });
 
 
     // Add auto-save listeners if not read-only
@@ -553,14 +596,13 @@ async function deleteCustomRoleGlobal(roleName)
 function createRoleField(label, role, value, isMulti, isReadOnly, isPriority = false, isCustom = false)
 {
     const priorityClass = isPriority ? 'priority' : '';
-    const userRole = (window.authModule && window.authModule.getCurrentUserRole() || '').toLowerCase();
-    const isAdmin = userRole === 'admin';
+    const canEdit = canEditSchedule();
 
-    // Trash can for custom roles (Admins only)
+    // Trash can for custom roles (Admins / Master Admin only)
     let deleteBtn = '';
-    if (isCustom && isAdmin && !isReadOnly)
+    if (isCustom && canEdit && !isReadOnly)
     {
-        deleteBtn = `<i class="fa-solid fa-trash-can delete-role-btn" title="Delete this global role" onclick="window.scheduleModule.deleteCustomRoleGlobal('${label}')"></i>`;
+        deleteBtn = `<button type="button" class="delete-role-btn" data-role-name="${esc(label)}" title="Delete this global role" aria-label="Delete ${esc(label)} role"><i class="fa-solid fa-trash-can"></i></button>`;
     }
 
     if (isMulti)
@@ -578,14 +620,16 @@ function createRoleField(label, role, value, isMulti, isReadOnly, isPriority = f
 function createSingleRoleField(label, role, selectedId, isReadOnly, priorityClass = '', deleteBtn = '', isMulti = false)
 {
     const iconClass = getRoleIcon(role, isMulti);
+    const safeLabel = esc(label);
+    const safeRole = esc(role);
 
     if (isReadOnly)
     {
         const member = organizationMembers.find(m => m.user_id === selectedId);
-        const displayName = member ? member.full_name : 'Not Assigned';
+        const displayName = member ? esc(member.full_name) : 'Not Assigned';
         return `
             <div class="role-item single ${priorityClass}">
-                <label><i class="${iconClass}"></i> ${label}</label>
+                <label><i class="${iconClass}"></i> ${safeLabel}</label>
                 <div class="readonly-value">${displayName}</div>
             </div>
         `;
@@ -595,16 +639,16 @@ function createSingleRoleField(label, role, selectedId, isReadOnly, priorityClas
     organizationMembers.forEach(member =>
     {
         const selected = member.user_id === selectedId ? 'selected' : '';
-        options += `<option value="${member.user_id}" ${selected}>${member.full_name}</option>`;
+        options += `<option value="${esc(member.user_id)}" ${selected}>${esc(member.full_name)}</option>`;
     });
 
     return `
         <div class="role-item single ${priorityClass}">
             <label>
-                <span><i class="${iconClass}"></i> ${label}</span>
+                <span><i class="${iconClass}"></i> ${safeLabel}</span>
                 ${deleteBtn}
             </label>
-            <select class="role-select" data-role="${role}">
+            <select class="role-select" data-role="${safeRole}">
                 ${options}
             </select>
         </div>
@@ -621,16 +665,18 @@ function createMultiRoleField(label, role, selectedIds, isReadOnly, priorityClas
     if (!Array.isArray(selectedIds)) selectedIds = [];
 
     const iconClass = getRoleIcon(role, isMulti);
+    const safeLabel = esc(label);
+    const safeRole = esc(role);
 
     if (isReadOnly)
     {
         const members = organizationMembers.filter(m => selectedIds.includes(m.user_id));
         const displayNames = members.length > 0
-            ? members.map(m => m.full_name).join(', ')
+            ? members.map(m => esc(m.full_name)).join(', ')
             : 'Not Assigned';
         return `
             <div class="role-item multi ${priorityClass}">
-                <label><i class="${iconClass}"></i> ${label}</label>
+                <label><i class="${iconClass}"></i> ${safeLabel}</label>
                 <div class="readonly-value">${displayNames}</div>
             </div>
         `;
@@ -642,8 +688,8 @@ function createMultiRoleField(label, role, selectedIds, isReadOnly, priorityClas
         const checked = selectedIds.includes(member.user_id) ? 'checked' : '';
         checkboxes += `
             <label class="checkbox-label">
-                <input type="checkbox" value="${member.user_id}" ${checked} data-role="${role}">
-                ${member.full_name}
+                <input type="checkbox" value="${esc(member.user_id)}" ${checked} data-role="${safeRole}">
+                ${esc(member.full_name)}
             </label>
         `;
     });
@@ -651,7 +697,7 @@ function createMultiRoleField(label, role, selectedIds, isReadOnly, priorityClas
     return `
         <div class="role-item multi ${priorityClass}">
             <label>
-                <span><i class="${iconClass}"></i> ${label}</span>
+                <span><i class="${iconClass}"></i> ${safeLabel}</span>
                 ${deleteBtn}
             </label>
             <div class="multi-select-container">
@@ -680,11 +726,16 @@ async function saveScheduleFromCard(dateStr, card)
         }
     });
 
-    // Multi roles (guitar, vocals)
+    // Multi roles (guitar, vocals) - only include when checkboxes exist on the card
     ['guitar', 'vocals'].forEach(role =>
     {
-        const checkboxes = card.querySelectorAll(`input[data-role="${role}"]:checked`);
-        scheduleData[role] = Array.from(checkboxes).map(cb => cb.value);
+        const allRoleInputs = card.querySelectorAll(`input[data-role="${role}"]`);
+        if (allRoleInputs.length > 0)
+        {
+            scheduleData[role] = Array.from(allRoleInputs)
+                .filter(cb => cb.checked)
+                .map(cb => cb.value);
+        }
     });
 
     // Custom roles
@@ -775,9 +826,8 @@ function renderYearSelector()
         html += `<option value="${year}" ${selected}>${year}</option>`;
     });
 
-    // Add "Add Year" option if admin
-    const userRole = (window.authModule && window.authModule.getCurrentUserRole() || '').toLowerCase();
-    if (userRole === 'admin')
+    // Add "Add Year" option if admin/master admin
+    if (canEditSchedule())
     {
         html += `<option value="ADD_NEW_YEAR">+ Add Year</option>`;
     }
