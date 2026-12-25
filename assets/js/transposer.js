@@ -453,7 +453,7 @@
         enharmonicBtn.className = 'enharmonic-toggle';
         enharmonicBtn.title = 'Toggle sharps / flats';
         enharmonicBtn.setAttribute('role', 'button');
-        enharmonicBtn.appendChild(document.createTextNode('# / b'));
+        enharmonicBtn.appendChild(document.createTextNode('#/b'));
         toolbar.appendChild(enharmonicBtn);
 
         if (parent)

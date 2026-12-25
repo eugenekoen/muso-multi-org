@@ -17,13 +17,17 @@ span.c {
 
 
 .transpose-keys {
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: 100%;
     border: 1px solid #ddd;
     border-radius: 8px;
-    padding: 5px 5px;
+    padding: 5px;
     /* Vertical and horizontal padding */
     margin: 10px 0;
     display: flex;
-    gap: 2px;
+    align-items: center;
+    gap: 3px;
     /* Space between buttons */
 
     /* --- Core logic for single-row scrolling --- */
@@ -57,13 +61,14 @@ span.c {
 
 
 .transpose-keys a {
+    box-sizing: border-box;
     /* This prevents buttons from shrinking to fit */
     flex-shrink: 0;
 
-    /* Button dimensions (accommodates minor keys like C#m / Bbm) */
-    min-width: 2.2em;
+    /* Button dimensions (fits 12 keys + #/b in 50-char mobile width) */
+    min-width: 29px;
     width: auto;
-    padding: 7px 5px;
+    padding: 7px 3px;
     font-size: 11px;
 
     /* Styling from previous version */
@@ -96,10 +101,10 @@ span.c {
 }
 
 .transpose-keys a.enharmonic-toggle {
-    min-width: 3.6em;
+    min-width: 34px;
     width: auto;
-    padding: 7px 10px;
-    margin-left: 6px;
+    padding: 7px 6px;
+    margin-left: 3px;
     border-radius: 999px;
     border: 1px solid #005A9C;
     background-color: #eff6ff;
