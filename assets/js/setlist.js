@@ -33,7 +33,6 @@ function getActiveLabelStorageKey(organizationId)
 function normalizeSetlistsList(rows)
 {
     const byLabel = new Map();
-    byLabel.set(DEFAULT_SETLIST_LABEL, { label: DEFAULT_SETLIST_LABEL, songs: [] });
 
     (Array.isArray(rows) ? rows : []).forEach(row =>
     {
@@ -44,12 +43,22 @@ function normalizeSetlistsList(rows)
         byLabel.set(label, { label, songs });
     });
 
-    const defaultEntry = byLabel.get(DEFAULT_SETLIST_LABEL);
+    if (byLabel.size === 0)
+    {
+        return [{ label: DEFAULT_SETLIST_LABEL, songs: [] }];
+    }
+
+    const result = [];
+    if (byLabel.has(DEFAULT_SETLIST_LABEL))
+    {
+        result.push(byLabel.get(DEFAULT_SETLIST_LABEL));
+    }
+
     const others = Array.from(byLabel.values())
         .filter(item => item.label !== DEFAULT_SETLIST_LABEL)
         .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
 
-    return [defaultEntry, ...others];
+    return result.concat(others);
 }
 
 function persistSetlistsCache(organizationId)
@@ -70,11 +79,11 @@ function syncActiveSetlist(organizationId)
             activeSetlistLabel = savedLabel;
         } else if (!allSetlists.some(s => s.label === activeSetlistLabel))
         {
-            activeSetlistLabel = DEFAULT_SETLIST_LABEL;
+            activeSetlistLabel = allSetlists[0]?.label || DEFAULT_SETLIST_LABEL;
         }
     } else
     {
-        activeSetlistLabel = DEFAULT_SETLIST_LABEL;
+        activeSetlistLabel = allSetlists[0]?.label || DEFAULT_SETLIST_LABEL;
     }
 
     const activeEntry = allSetlists.find(s => s.label === activeSetlistLabel) || allSetlists[0];
@@ -462,11 +471,94 @@ async function createSetlist(rawName)
     }
 }
 
+async function renameSetlist(oldLabel, rawNewName)
+{
+    const supabaseClient = window.getSupabaseClient();
+    const orgId = window.activeOrganizationId || localStorage.getItem('activeOrganizationId');
+    if (!supabaseClient || !orgId)
+    {
+        return { ok: false, error: 'Please select a church first.' };
+    }
+
+    const cleanName = String(rawNewName || '').trim().replace(/\s+/g, ' ');
+    if (!cleanName)
+    {
+        return { ok: false, error: 'Please enter a setlist name.' };
+    }
+    if (cleanName.length > 60)
+    {
+        return { ok: false, error: 'Setlist name must be 60 characters or fewer.' };
+    }
+
+    if (cleanName === oldLabel || cleanName === formatSetlistName(oldLabel))
+    {
+        return { ok: true, label: oldLabel, unchanged: true };
+    }
+
+    const lower = cleanName.toLowerCase();
+    const hasCollision = allSetlists.some(s =>
+        s.label !== oldLabel &&
+        (s.label.toLowerCase() === lower || formatSetlistName(s.label).toLowerCase() === lower)
+    );
+    if (hasCollision)
+    {
+        return { ok: false, error: `A setlist named "${cleanName}" already exists.` };
+    }
+
+    try
+    {
+        const { data, error } = await supabaseClient
+            .from('setlists')
+            .update({ label: cleanName })
+            .eq('organization_id', orgId)
+            .eq('label', oldLabel)
+            .select();
+
+        if (error) throw error;
+
+        if (!data || data.length === 0)
+        {
+            if (oldLabel === DEFAULT_SETLIST_LABEL)
+            {
+                const { error: upsertError } = await supabaseClient.from('setlists').upsert({
+                    organization_id: orgId,
+                    label: cleanName,
+                    songs: currentSetlist
+                }, { onConflict: 'organization_id, label' });
+                if (upsertError) throw upsertError;
+            } else
+            {
+                return { ok: false, error: 'Could not rename setlist. Please verify your permissions.' };
+            }
+        }
+
+        const updatedRows = allSetlists.map(s =>
+            s.label === oldLabel ? { label: cleanName, songs: s.songs } : s
+        );
+        allSetlists = normalizeSetlistsList(updatedRows);
+        activeSetlistLabel = cleanName;
+        persistSetlistsCache(orgId);
+
+        renderDashboardSetlistTabs();
+        renderModalSetlistSelector();
+        updateTableOneWithSetlist();
+        return { ok: true, label: cleanName };
+    } catch (error)
+    {
+        console.error('Error renaming setlist:', error);
+        return { ok: false, error: error.message || 'Failed to rename setlist.' };
+    }
+}
+
 async function deleteSetlist(label)
 {
     if (!label || label === DEFAULT_SETLIST_LABEL)
     {
         return { ok: false, error: 'The default "This Weekend" setlist cannot be deleted.' };
+    }
+    if (allSetlists.length <= 1)
+    {
+        return { ok: false, error: 'You cannot delete your only setlist.' };
     }
 
     const supabaseClient = window.getSupabaseClient();
@@ -499,7 +591,7 @@ async function deleteSetlist(label)
         {
             allSetlists = [{ label: DEFAULT_SETLIST_LABEL, songs: [] }];
         }
-        selectSetlist(DEFAULT_SETLIST_LABEL, { fromModal: true });
+        selectSetlist(allSetlists[0].label, { fromModal: true });
         return { ok: true };
     } catch (error)
     {
@@ -530,17 +622,7 @@ function renderDashboardSetlistTabs()
         btn.dataset.setlistLabel = s.label;
         btn.setAttribute('role', 'tab');
         btn.setAttribute('aria-selected', s.label === activeSetlistLabel ? 'true' : 'false');
-
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'setlist-tab-name';
-        nameSpan.textContent = formatSetlistName(s.label);
-
-        const countSpan = document.createElement('span');
-        countSpan.className = 'setlist-tab-count';
-        countSpan.textContent = String(Array.isArray(s.songs) ? s.songs.length : 0);
-
-        btn.appendChild(nameSpan);
-        btn.appendChild(countSpan);
+        btn.textContent = formatSetlistName(s.label);
         tabsEl.appendChild(btn);
     });
 }
@@ -557,8 +639,7 @@ function renderModalSetlistSelector()
         {
             const opt = document.createElement('option');
             opt.value = s.label;
-            const count = Array.isArray(s.songs) ? s.songs.length : 0;
-            opt.textContent = `${formatSetlistName(s.label)} (${count})`;
+            opt.textContent = formatSetlistName(s.label);
             if (s.label === activeSetlistLabel) opt.selected = true;
             dropdown.appendChild(opt);
         });
@@ -566,7 +647,9 @@ function renderModalSetlistSelector()
 
     if (deleteBtn)
     {
-        deleteBtn.style.display = activeSetlistLabel === DEFAULT_SETLIST_LABEL ? 'none' : 'inline-flex';
+        deleteBtn.style.display = (activeSetlistLabel !== DEFAULT_SETLIST_LABEL && allSetlists.length > 1)
+            ? 'inline-flex'
+            : 'none';
     }
 }
 
@@ -760,6 +843,7 @@ window.setlistModule = {
     addSongToSetlist,
     selectSetlist,
     createSetlist,
+    renameSetlist,
     deleteSetlist,
     formatSetlistName,
     hasUnsavedChanges,

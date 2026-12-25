@@ -1010,6 +1010,10 @@
                         title="Create a new service setlist">
                         <i class="fa-solid fa-plus" aria-hidden="true"></i> New
                     </button>
+                    <button type="button" id="rename-setlist-btn" class="setlist-icon-btn"
+                        title="Rename this setlist" aria-label="Rename selected setlist">
+                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                    </button>
                     <button type="button" id="delete-setlist-btn" class="setlist-delete-btn"
                         title="Delete this setlist" aria-label="Delete selected setlist" style="display: none;">
                         <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
@@ -1022,6 +1026,15 @@
                     <div class="new-setlist-row-actions">
                         <button type="button" id="create-setlist-confirm-btn" class="modal-btn btn-compact">Create</button>
                         <button type="button" id="create-setlist-cancel-btn" class="modal-btn btn-secondary btn-compact">Cancel</button>
+                    </div>
+                </div>
+                <div id="rename-setlist-row" class="new-setlist-row" style="display: none;">
+                    <input type="text" id="rename-setlist-name-input"
+                        placeholder="Enter new setlist name..." maxlength="60"
+                        aria-label="Rename setlist">
+                    <div class="new-setlist-row-actions">
+                        <button type="button" id="rename-setlist-confirm-btn" class="modal-btn btn-compact">Save</button>
+                        <button type="button" id="rename-setlist-cancel-btn" class="modal-btn btn-secondary btn-compact">Cancel</button>
                     </div>
                 </div>
                 <p id="setlist-modal-msg" class="feedback-msg" role="status"></p>

@@ -688,11 +688,16 @@ document.addEventListener('DOMContentLoaded', () =>
     const dashboardSetlistTabs = document.getElementById('dashboard-setlist-tabs');
     const setlistSelectorDropdown = document.getElementById('setlist-selector-dropdown');
     const newSetlistBtn = document.getElementById('new-setlist-btn');
+    const renameSetlistBtn = document.getElementById('rename-setlist-btn');
     const deleteSetlistBtn = document.getElementById('delete-setlist-btn');
     const newSetlistRow = document.getElementById('new-setlist-row');
     const newSetlistNameInput = document.getElementById('new-setlist-name-input');
     const createSetlistConfirmBtn = document.getElementById('create-setlist-confirm-btn');
     const createSetlistCancelBtn = document.getElementById('create-setlist-cancel-btn');
+    const renameSetlistRow = document.getElementById('rename-setlist-row');
+    const renameSetlistNameInput = document.getElementById('rename-setlist-name-input');
+    const renameSetlistConfirmBtn = document.getElementById('rename-setlist-confirm-btn');
+    const renameSetlistCancelBtn = document.getElementById('rename-setlist-cancel-btn');
     const setlistModalMsg = document.getElementById('setlist-modal-msg');
 
     function showSetlistModalMsg(message, isError = false)
@@ -730,6 +735,8 @@ document.addEventListener('DOMContentLoaded', () =>
     {
         if (newSetlistRow) newSetlistRow.style.display = 'none';
         if (newSetlistNameInput) newSetlistNameInput.value = '';
+        if (renameSetlistRow) renameSetlistRow.style.display = 'none';
+        if (renameSetlistNameInput) renameSetlistNameInput.value = '';
         showSetlistModalMsg('');
         setlistModal.style.display = 'block';
         window.setlistModule.initSetlistEdit();
@@ -754,6 +761,7 @@ document.addEventListener('DOMContentLoaded', () =>
                 }
             }
             if (newSetlistRow) newSetlistRow.style.display = 'none';
+            if (renameSetlistRow) renameSetlistRow.style.display = 'none';
             showSetlistModalMsg('');
             window.setlistModule.selectSetlist(nextLabel, { fromModal: true });
         });
@@ -763,6 +771,7 @@ document.addEventListener('DOMContentLoaded', () =>
     {
         newSetlistBtn.addEventListener('click', () =>
         {
+            if (renameSetlistRow) renameSetlistRow.style.display = 'none';
             const isHidden = newSetlistRow.style.display === 'none' || !newSetlistRow.style.display;
             newSetlistRow.style.display = isHidden ? 'flex' : 'none';
             showSetlistModalMsg('');
@@ -771,6 +780,74 @@ document.addEventListener('DOMContentLoaded', () =>
                 newSetlistNameInput.value = '';
                 newSetlistNameInput.focus();
             }
+        });
+    }
+
+    if (renameSetlistBtn && renameSetlistRow)
+    {
+        renameSetlistBtn.addEventListener('click', () =>
+        {
+            if (newSetlistRow) newSetlistRow.style.display = 'none';
+            const isHidden = renameSetlistRow.style.display === 'none' || !renameSetlistRow.style.display;
+            renameSetlistRow.style.display = isHidden ? 'flex' : 'none';
+            showSetlistModalMsg('');
+            if (isHidden && renameSetlistNameInput)
+            {
+                const activeLabel = window.setlistModule.getActiveSetlistLabel();
+                renameSetlistNameInput.value = window.setlistModule.formatSetlistName(activeLabel);
+                renameSetlistNameInput.focus();
+                renameSetlistNameInput.select();
+            }
+        });
+    }
+
+    if (renameSetlistCancelBtn && renameSetlistRow)
+    {
+        renameSetlistCancelBtn.addEventListener('click', () =>
+        {
+            renameSetlistRow.style.display = 'none';
+            if (renameSetlistNameInput) renameSetlistNameInput.value = '';
+            showSetlistModalMsg('');
+        });
+    }
+
+    async function handleRenameSetlistConfirm()
+    {
+        if (!renameSetlistNameInput || !renameSetlistConfirmBtn) return;
+        const oldLabel = window.setlistModule.getActiveSetlistLabel();
+        const newName = renameSetlistNameInput.value;
+        renameSetlistConfirmBtn.disabled = true;
+        renameSetlistConfirmBtn.textContent = 'Saving...';
+        try
+        {
+            const result = await window.setlistModule.renameSetlist(oldLabel, newName);
+            if (!result?.ok)
+            {
+                showSetlistModalMsg(result?.error || 'Could not rename setlist.', true);
+                return;
+            }
+            if (renameSetlistRow) renameSetlistRow.style.display = 'none';
+            if (!result.unchanged)
+            {
+                showSetlistModalMsg(`Renamed to "${window.setlistModule.formatSetlistName(result.label)}".`);
+            }
+        } finally
+        {
+            renameSetlistConfirmBtn.disabled = false;
+            renameSetlistConfirmBtn.textContent = 'Save';
+        }
+    }
+
+    if (renameSetlistConfirmBtn)
+    {
+        renameSetlistConfirmBtn.addEventListener('click', handleRenameSetlistConfirm);
+    }
+    if (renameSetlistNameInput)
+    {
+        renameSetlistNameInput.addEventListener('keyup', (e) =>
+        {
+            if (e.key === 'Enter') handleRenameSetlistConfirm();
+            if (e.key === 'Escape' && renameSetlistRow) renameSetlistRow.style.display = 'none';
         });
     }
 

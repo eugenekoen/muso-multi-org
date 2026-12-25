@@ -6742,6 +6742,32 @@ body.theme-midnight-blue .setlist-tab-count {
     border-color: #1d4ed8;
 }
 
+#setlist-modal .setlist-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    margin: 0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    cursor: pointer;
+    flex-shrink: 0;
+    box-shadow: none;
+    transition: all 0.18s ease;
+}
+
+#setlist-modal .setlist-icon-btn:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+    border-color: #94a3b8;
+}
+
 #setlist-modal .setlist-delete-btn {
     display: inline-flex;
     align-items: center;
@@ -6778,7 +6804,8 @@ body.theme-midnight-blue .setlist-tab-count {
     border: 1px solid #cbd5e1;
 }
 
-#setlist-modal #new-setlist-name-input {
+#setlist-modal #new-setlist-name-input,
+#setlist-modal #rename-setlist-name-input {
     flex: 1;
     min-width: 0;
     height: 38px;
@@ -6886,6 +6913,18 @@ body.theme-dark #setlist-modal .new-setlist-row {
     border-color: #2d334a;
 }
 
+body.theme-dark #setlist-modal .setlist-icon-btn {
+    background: #1a1e2e;
+    color: #e5e7eb;
+    border-color: #374151;
+}
+
+body.theme-dark #setlist-modal .setlist-icon-btn:hover {
+    background: #2d334a;
+    color: #ffffff;
+    border-color: #60a5fa;
+}
+
 body.theme-dark #setlist-modal .setlist-delete-btn {
     color: #f87171;
 }
@@ -6941,6 +6980,18 @@ body.theme-midnight-blue #setlist-modal .setlist-action-btn:hover {
 body.theme-midnight-blue #setlist-modal .new-setlist-row {
     background: #13243e;
     border-color: #1e3a5f;
+}
+
+body.theme-midnight-blue #setlist-modal .setlist-icon-btn {
+    background: #13243e;
+    color: #e0f2fe;
+    border-color: #1e3a5f;
+}
+
+body.theme-midnight-blue #setlist-modal .setlist-icon-btn:hover {
+    background: #1e3a5f;
+    color: #ffffff;
+    border-color: #38bdf8;
 }
 
 body.theme-midnight-blue #setlist-modal .setlist-delete-btn {
