@@ -204,13 +204,7 @@ async function openEditModal(songIdentifier, displayName)
         editSongDisplayName.value = displayName;
     }
 
-    // Reset live preview box and soft line-length hint
-    const editPreviewBox = document.getElementById('edit-song-preview-box');
-    if (editPreviewBox)
-    {
-        editPreviewBox.style.display = 'none';
-        editPreviewBox.innerHTML = '';
-    }
+    // Reset soft line-length hint
     const editLineHint = document.getElementById('edit-chords-line-hint');
     if (editLineHint)
     {
@@ -492,12 +486,6 @@ PASTE SONG HERE (with 2 spacings on left)
     newSongIdentifierInput.dataset.manualEdit = 'false';
     newSongChordsTextarea.value = SONG_TEMPLATE;
     newSongLyricsTextarea.value = '';
-    const addPreviewBox = document.getElementById('add-song-preview-box');
-    if (addPreviewBox)
-    {
-        addPreviewBox.style.display = 'none';
-        addPreviewBox.innerHTML = '';
-    }
     const addLineHint = document.getElementById('add-chords-line-hint');
     if (addLineHint)
     {

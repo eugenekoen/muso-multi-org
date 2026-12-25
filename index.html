@@ -1082,28 +1082,17 @@
                 <input type="text" id="edit-song-display-name" placeholder="e.g., What A Beautiful Name"
                     aria-required="true">
             </div>
-            <div class="song-editor-toolbar">
-                <button type="button" id="edit-extract-lyrics-btn" class="modal-btn btn-secondary btn-compact">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> Extract Lyrics
-                </button>
-                <button type="button" id="edit-preview-toggle-btn" class="modal-btn btn-secondary btn-compact" aria-expanded="false">
-                    <i class="fa-solid fa-eye"></i> Preview Chart
-                </button>
-            </div>
-            <div id="edit-song-preview-box" class="song-preview-box" style="display: none;" aria-live="polite">
-                <pre id="edit-song-preview-pre"></pre>
-            </div>
             <div class="textarea-row">
                 <div>
                     <div class="textarea-label-row">
                         <label for="edit-song-textarea">Chords:</label>
                         <span id="edit-chords-line-hint" class="line-length-hint" aria-live="polite"></span>
                     </div>
-                    <textarea id="edit-song-textarea" aria-label="Edit song chords"></textarea>
+                    <textarea id="edit-song-textarea" wrap="off" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Edit song chords"></textarea>
                 </div>
                 <div>
                     <label for="edit-song-lyrics-textarea">Lyrics:</label>
-                    <textarea id="edit-song-lyrics-textarea" aria-label="Edit song lyrics"></textarea>
+                    <textarea id="edit-song-lyrics-textarea" wrap="off" aria-label="Edit song lyrics"></textarea>
                 </div>
             </div>
             <div style="margin-top: 10px;">
@@ -1143,31 +1132,18 @@
                     lowercase letters and hyphens-for-spaces only).</p>
             </div>
 
-            <div class="song-editor-toolbar">
-                <button type="button" id="add-extract-lyrics-btn" class="modal-btn btn-secondary btn-compact">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> Extract Lyrics
-                </button>
-                <button type="button" id="add-preview-toggle-btn" class="modal-btn btn-secondary btn-compact" aria-expanded="false">
-                    <i class="fa-solid fa-eye"></i> Preview Chart
-                </button>
-            </div>
-
-            <div id="add-song-preview-box" class="song-preview-box" style="display: none;" aria-live="polite">
-                <pre id="add-song-preview-pre"></pre>
-            </div>
-
             <div class="textarea-row">
                 <div>
                     <div class="textarea-label-row">
                         <label for="new-song-chords">Chords:</label>
                         <span id="add-chords-line-hint" class="line-length-hint" aria-live="polite"></span>
                     </div>
-                    <textarea id="new-song-chords" aria-label="Enter song chords"></textarea>
+                    <textarea id="new-song-chords" wrap="off" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Enter song chords"></textarea>
                 </div>
 
                 <div>
                     <label for="new-song-lyrics">Lyrics:</label>
-                    <textarea id="new-song-lyrics" aria-label="Enter song lyrics"></textarea>
+                    <textarea id="new-song-lyrics" wrap="off" aria-label="Enter song lyrics"></textarea>
                 </div>
             </div>
 

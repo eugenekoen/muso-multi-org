@@ -1355,7 +1355,7 @@ document.addEventListener('DOMContentLoaded', () =>
         }
     });
 
-    // --- SONG AUTHORING UX: Soft line-length hint, auto-slugify, Extract Lyrics, Live Preview ---
+    // --- SONG AUTHORING UX: Soft line-length hint & auto-slugify ---
     function updateLineLengthHint(textareaEl, hintEl)
     {
         if (!textareaEl || !hintEl) return;
@@ -1370,101 +1370,36 @@ document.addEventListener('DOMContentLoaded', () =>
             hintEl.textContent = '';
         } else if (longLineCount === 1)
         {
-            hintEl.textContent = '1 line > 50 chars (may wrap on narrow phones)';
+            hintEl.textContent = '1 line > 50 chars (exceeds 50-char stage width)';
         } else
         {
-            hintEl.textContent = `${longLineCount} lines > 50 chars (may wrap on narrow phones)`;
+            hintEl.textContent = `${longLineCount} lines > 50 chars (exceeds 50-char stage width)`;
         }
-    }
-
-    function renderEditorChartPreview(chordsTextarea, previewBox)
-    {
-        if (!chordsTextarea || !previewBox || !window.musoTransposer) return;
-        const pre = previewBox.querySelector('pre');
-        if (!pre) return;
-
-        const raw = chordsTextarea.value || '';
-        const detected = window.musoTransposer.detectSongKey(raw);
-        const lines = raw.split(/\r?\n/);
-        pre.textContent = lines.slice(detected.contentStartIndex).join('\n');
-        pre.setAttribute('data-key', detected.key);
-        window.musoTransposer.init(pre, { key: detected.key });
     }
 
     function wireSongEditorUX(config)
     {
         const chordsTextarea = document.getElementById(config.chordsId);
-        const lyricsTextarea = document.getElementById(config.lyricsId);
         const hintEl = document.getElementById(config.hintId);
-        const extractBtn = document.getElementById(config.extractBtnId);
-        const previewBtn = document.getElementById(config.previewBtnId);
-        const previewBox = document.getElementById(config.previewBoxId);
 
         if (chordsTextarea)
         {
             chordsTextarea.addEventListener('input', () =>
             {
                 updateLineLengthHint(chordsTextarea, hintEl);
-                if (previewBox && previewBox.style.display !== 'none')
-                {
-                    renderEditorChartPreview(chordsTextarea, previewBox);
-                }
             });
             updateLineLengthHint(chordsTextarea, hintEl);
-        }
-
-        if (extractBtn && chordsTextarea && lyricsTextarea)
-        {
-            extractBtn.addEventListener('click', () =>
-            {
-                if (!window.musoTransposer) return;
-                if (lyricsTextarea.value.trim() && !confirm('Replace existing lyrics with lyrics extracted from chords?'))
-                {
-                    return;
-                }
-                const extracted = window.musoTransposer.extractLyricsFromChords(chordsTextarea.value);
-                lyricsTextarea.value = extracted;
-                lyricsTextarea.dispatchEvent(new Event('input', { bubbles: true }));
-            });
-        }
-
-        if (previewBtn && chordsTextarea && previewBox)
-        {
-            previewBtn.addEventListener('click', () =>
-            {
-                const isHidden = previewBox.style.display === 'none' || !previewBox.style.display;
-                if (isHidden)
-                {
-                    previewBox.style.display = 'block';
-                    previewBtn.setAttribute('aria-expanded', 'true');
-                    previewBtn.innerHTML = '<i class="fa-solid fa-eye-slash"></i> Hide Preview';
-                    renderEditorChartPreview(chordsTextarea, previewBox);
-                } else
-                {
-                    previewBox.style.display = 'none';
-                    previewBtn.setAttribute('aria-expanded', 'false');
-                    previewBtn.innerHTML = '<i class="fa-solid fa-eye"></i> Preview Chart';
-                }
-            });
         }
     }
 
     wireSongEditorUX({
         chordsId: 'new-song-chords',
-        lyricsId: 'new-song-lyrics',
-        hintId: 'add-chords-line-hint',
-        extractBtnId: 'add-extract-lyrics-btn',
-        previewBtnId: 'add-preview-toggle-btn',
-        previewBoxId: 'add-song-preview-box'
+        hintId: 'add-chords-line-hint'
     });
 
     wireSongEditorUX({
         chordsId: 'edit-song-textarea',
-        lyricsId: 'edit-song-lyrics-textarea',
-        hintId: 'edit-chords-line-hint',
-        extractBtnId: 'edit-extract-lyrics-btn',
-        previewBtnId: 'edit-preview-toggle-btn',
-        previewBoxId: 'edit-song-preview-box'
+        hintId: 'edit-chords-line-hint'
     });
 
     // Auto-slugify Add Song title into identifier unless manually edited

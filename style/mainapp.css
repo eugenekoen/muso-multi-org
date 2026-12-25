@@ -1008,14 +1008,21 @@ input[type="text"]#myInput:focus {
 /* Edit/Add Song Modals */
 #edit-song-modal textarea,
 #add-song-modal textarea {
-    width: calc(60ch + 2rem + 4px);
+    width: 100%;
     max-width: 100%;
+    box-sizing: border-box;
     height: 50vh;
-    font-family: monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 14px;
     line-height: 1.5;
+    white-space: pre;
+    overflow-wrap: normal;
+    word-break: normal;
+    overflow-x: auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    tab-size: 4;
     resize: none;
-    overflow-x: hidden;
 }
 
 #edit-song-modal .textarea-row,
@@ -4969,14 +4976,7 @@ body.theme-midnight-blue .move-down-btn:hover:not(:disabled) {
     }
 }
 
-/* Song authoring toolbar, line-length hint & live preview */
-.song-editor-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 10px 0 12px;
-}
-
+/* Song editor line-length hint & compact button helper */
 .modal-btn.btn-compact {
     padding: 7px 12px;
     font-size: 13px;
@@ -5002,35 +5002,43 @@ body.theme-midnight-blue .line-length-hint {
     color: #fbbf24;
 }
 
-.song-preview-box {
-    border: 1px solid var(--gray-300);
-    border-radius: var(--radius-md);
-    padding: 12px;
-    margin-bottom: 14px;
-    background: #f8fafc;
-    max-height: 320px;
-    overflow: auto;
-}
+/* Mobile Song Editor: maximize horizontal space & keep lines unwrapped */
+@media (max-width: 600px) {
+    #edit-song-modal,
+    #add-song-modal {
+        padding: 8px 4px;
+    }
 
-.song-preview-box pre {
-    margin: 10px 0 0;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 13px;
-    line-height: 1.5;
-    white-space: pre;
-    overflow-x: auto;
-}
+    #edit-song-modal .modal-content,
+    #add-song-modal .modal-content {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        margin: 0 auto;
+        padding: 12px 8px;
+        border-radius: 10px;
+        max-height: 94vh;
+    }
 
-body.theme-dark .song-preview-box {
-    background: #0f1117;
-    border-color: #374151;
-    color: #e5e7eb;
-}
+    #edit-song-modal .textarea-row,
+    #add-song-modal .textarea-row {
+        gap: 12px;
+    }
 
-body.theme-midnight-blue .song-preview-box {
-    background: #0c1929;
-    border-color: #1e3a5f;
-    color: #e0f2fe;
+    #edit-song-modal textarea,
+    #add-song-modal textarea {
+        height: 44vh;
+        padding: 10px 8px;
+        font-size: 13px;
+        line-height: 1.45;
+        border-radius: 6px;
+        white-space: pre;
+        overflow-wrap: normal;
+        word-break: normal;
+        overflow-x: auto;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
 }
 
 /* Online search inline preview panel */
