@@ -7,6 +7,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
  * Returns RFC 5545 compliant text/calendar (.ics) for a user's scheduled services.
  */
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 serve(async (req) => {
     // Enable CORS for cross-origin requests
     if (req.method === 'OPTIONS') {
@@ -23,18 +25,40 @@ serve(async (req) => {
         const url = new URL(req.url)
         const token = url.searchParams.get('token')
 
-        if (!token) {
-            return new Response('Missing calendar token parameter', { 
-                status: 400,
-                headers: { 'Content-Type': 'text/plain' }
-            })
+        if (!token || !UUID_REGEX.test(token)) {
+            return new Response(
+                token ? 'Invalid calendar token format' : 'Missing calendar token parameter',
+                {
+                    status: 400,
+                    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+                }
+            )
         }
 
         const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
         const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
         const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
-        // Call RPC function to get user schedules by token
+        // Verify token belongs to an actual profile (return 404 for unknown tokens)
+        const { data: profile, error: profileError } = await supabase
+            .from('profiles')
+            .select('id, full_name')
+            .eq('calendar_token', token)
+            .maybeSingle()
+
+        if (profileError) {
+            console.error('Profile lookup error:', profileError)
+            return new Response('Error retrieving calendar', { status: 500 })
+        }
+
+        if (!profile) {
+            return new Response('Calendar feed not found', {
+                status: 404,
+                headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+            })
+        }
+
+        // Call service-role RPC to get user schedules by token
         const { data: rows, error: rpcError } = await supabase
             .rpc('get_user_schedule_by_calendar_token', { p_token: token })
 
@@ -43,17 +67,22 @@ serve(async (req) => {
             return new Response('Error retrieving schedule', { status: 500 })
         }
 
+        const userName = (rows && rows[0]?.user_name) || profile.full_name || 'Member'
+        const calName = `Muso Worship Schedule - ${userName}`
+
+        const icalLines = [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//Muso App//Worship Schedule Calendar//EN',
+            'CALSCALE:GREGORIAN',
+            'METHOD:PUBLISH',
+            `X-WR-CALNAME:${escapeIcalText(calName)}`,
+            'X-WR-TIMEZONE:UTC'
+        ]
+
         if (!rows || rows.length === 0) {
-            // Generate empty valid iCal calendar if user has no assigned schedules
-            const emptyIcal = [
-                'BEGIN:VCALENDAR',
-                'VERSION:2.0',
-                'PRODID:-//Muso App//Worship Schedule Calendar//EN',
-                'CALSCALE:GREGORIAN',
-                'METHOD:PUBLISH',
-                'X-WR-CALNAME:Muso Worship Schedule',
-                'END:VCALENDAR'
-            ].join('\r\n')
+            icalLines.push('END:VCALENDAR')
+            const emptyIcal = icalLines.map(foldIcalLine).join('\r\n') + '\r\n'
 
             return new Response(emptyIcal, {
                 status: 200,
@@ -115,25 +144,13 @@ serve(async (req) => {
         }
 
         const nowUtc = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z'
-        const userName = rows[0]?.user_name || 'Member'
-        const calName = `Muso Worship Schedule - ${userName}`
-
-        const icalLines = [
-            'BEGIN:VCALENDAR',
-            'VERSION:2.0',
-            'PRODID:-//Muso App//Worship Schedule Calendar//EN',
-            'CALSCALE:GREGORIAN',
-            'METHOD:PUBLISH',
-            `X-WR-CALNAME:${escapeIcalText(calName)}`,
-            'X-WR-TIMEZONE:UTC'
-        ]
 
         rows.forEach((row: any) => {
             const dateStr = row.service_date // YYYY-MM-DD
             if (!dateStr) return
 
             const dateClean = dateStr.replace(/-/g, '') // YYYYMMDD
-            
+
             // Calculate next day date for ALL-DAY end date
             const dtObj = new Date(dateStr + 'T00:00:00Z')
             const nextDayObj = new Date(dtObj.getTime() + 86400000)
@@ -158,7 +175,7 @@ serve(async (req) => {
                 return ''
             }
 
-            // Build Full Team Roster Lines (e.g. Leader: Tammy, Bass: Eugene, Vocals: Zime, Zoe)
+            // Build Full Team Roster Lines
             const rosterLines: string[] = []
             if (row.all_team) {
                 const t = row.all_team
@@ -209,6 +226,8 @@ serve(async (req) => {
             icalLines.push('BEGIN:VEVENT')
             icalLines.push(`UID:muso-${row.schedule_id || 'svc'}-${row.user_id}@muso.app`)
             icalLines.push(`DTSTAMP:${nowUtc}`)
+            icalLines.push(`LAST-MODIFIED:${nowUtc}`)
+            icalLines.push('SEQUENCE:0')
             icalLines.push(`DTSTART;VALUE=DATE:${dateClean}`)
             icalLines.push(`DTEND;VALUE=DATE:${nextDayClean}`)
             icalLines.push(`SUMMARY:${escapeIcalText(summary)}`)
@@ -219,7 +238,7 @@ serve(async (req) => {
 
         icalLines.push('END:VCALENDAR')
 
-        const icalContent = icalLines.join('\r\n')
+        const icalContent = icalLines.map(foldIcalLine).join('\r\n') + '\r\n'
 
         return new Response(icalContent, {
             status: 200,
@@ -242,9 +261,45 @@ serve(async (req) => {
  */
 function escapeIcalText(str: string): string {
     if (!str) return ''
-    return str
+    return String(str)
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
         .replace(/\\/g, '\\\\')
         .replace(/;/g, '\\;')
         .replace(/,/g, '\\,')
         .replace(/\n/g, '\\n')
+}
+
+/**
+ * Folds lines to a maximum of 75 UTF-8 octets per RFC 5545 Section 3.1
+ * without splitting multi-byte UTF-8 characters.
+ */
+function foldIcalLine(line: string): string {
+    const encoder = new TextEncoder()
+    const maxOctets = 75
+    if (encoder.encode(line).length <= maxOctets) {
+        return line
+    }
+
+    const parts: string[] = []
+    let current = ''
+    let currentBytes = 0
+
+    for (const ch of line) {
+        const chBytes = encoder.encode(ch).length
+        if (currentBytes + chBytes > maxOctets) {
+            parts.push(current)
+            current = ' ' + ch
+            currentBytes = 1 + chBytes
+        } else {
+            current += ch
+            currentBytes += chBytes
+        }
+    }
+
+    if (current.length > 0) {
+        parts.push(current)
+    }
+
+    return parts.join('\r\n')
 }
