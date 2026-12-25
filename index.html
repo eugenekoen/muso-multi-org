@@ -1046,12 +1046,17 @@
     <!-- User Management Modal -->
     <div id="user-management-modal" class="modal" aria-modal="true" role="dialog" aria-labelledby="user-mgmt-title">
         <div class="modal-content large">
-            <button type="button" class="close-user-management-modal-btn close-modal-btn"
-                aria-label="Close user management dialog">×</button>
-            <h2 id="user-mgmt-title">User Management</h2>
-            <p id="user-management-msg" class="feedback-msg" role="status"></p>
-            <!-- Note: The "Add User" section has been removed as users now sign themselves up. -->
-            <h3>Existing Users</h3>
+            <div class="user-mgmt-header">
+                <div class="user-mgmt-title-row">
+                    <div class="user-mgmt-title-group">
+                        <h2 id="user-mgmt-title">User Management</h2>
+                        <span id="user-count-badge" class="user-count-badge" aria-live="polite"></span>
+                    </div>
+                    <button type="button" class="close-user-management-modal-btn close-modal-btn"
+                        aria-label="Close user management dialog">×</button>
+                </div>
+                <p id="user-management-msg" class="feedback-msg" role="status"></p>
+            </div>
             <div class="table-container">
                 <table id="user-list-table" aria-label="List of users and their roles">
                     <thead>

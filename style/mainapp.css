@@ -5921,3 +5921,616 @@ body.theme-midnight-blue #schedule-manager-modal .add-column-btn:hover {
         justify-content: center;
     }
 }
+
+/* ==========================================================================
+   USER MANAGEMENT REDESIGN (Matches Schedule Manager, 3-Theme Cohesive)
+   ========================================================================== */
+
+#user-management-modal .user-mgmt-header {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+#user-management-modal .user-mgmt-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+#user-management-modal .user-mgmt-title-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+#user-management-modal #user-mgmt-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+#user-management-modal .user-count-badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    line-height: 1.2;
+}
+
+#user-management-modal .user-count-badge:empty {
+    display: none;
+}
+
+#user-management-modal .close-user-management-modal-btn {
+    float: none;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    line-height: 1;
+}
+
+#user-management-modal #user-management-msg {
+    margin: 0;
+    min-height: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#user-management-modal #user-management-msg:empty {
+    display: none;
+}
+
+#user-management-modal .table-container {
+    border-radius: 12px;
+    overflow: hidden;
+    max-height: 68vh;
+    overflow-y: auto;
+}
+
+#user-management-modal #user-list-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0;
+}
+
+#user-management-modal #user-list-table th {
+    padding: 12px 16px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    text-align: left;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+#user-management-modal #user-list-table th:last-child,
+#user-management-modal #user-list-table td:last-child {
+    text-align: right;
+    width: 1%;
+    white-space: nowrap;
+}
+
+#user-management-modal #user-list-table th:nth-child(2),
+#user-management-modal #user-list-table td:nth-child(2) {
+    width: 150px;
+}
+
+#user-management-modal #user-list-table td {
+    padding: 12px 16px;
+    vertical-align: middle;
+}
+
+#user-management-modal .user-identity {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+#user-management-modal .user-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+}
+
+#user-management-modal .user-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+#user-management-modal .user-name-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+#user-management-modal .user-full-name {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+#user-management-modal .user-email-hint {
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+#user-management-modal .user-you-badge {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.16);
+    color: #10b981;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    line-height: 1.2;
+}
+
+#user-management-modal .user-self-tag {
+    font-size: 12px;
+    font-style: italic;
+    opacity: 0.65;
+    white-space: nowrap;
+}
+
+#user-management-modal .role-select {
+    width: 100%;
+    min-width: 110px;
+    height: 38px;
+    padding: 0 32px 0 12px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 8px;
+    appearance: none;
+    box-sizing: border-box;
+    background-repeat: no-repeat;
+    background-position: right 10px top 50%;
+    background-size: 11px auto;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+#user-management-modal .role-select:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+#user-management-modal .delete-user-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    min-height: 38px;
+    min-width: auto;
+    padding: 0 12px;
+    margin: 0;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: none;
+    transition: all 0.18s ease;
+}
+
+#user-management-modal .delete-user-btn i {
+    font-size: 12px;
+}
+
+#user-management-modal .delete-user-btn:hover {
+    background: #ef4444;
+    color: #ffffff;
+    border-color: #ef4444;
+}
+
+/* --- Light Theme (Default) --- */
+#user-management-modal .modal-content.large {
+    background: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
+    border-top: 4px solid #2563eb;
+}
+
+#user-management-modal #user-mgmt-title {
+    color: #0f172a !important;
+}
+
+#user-management-modal .user-count-badge {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+#user-management-modal .close-user-management-modal-btn {
+    color: #64748b;
+}
+
+#user-management-modal .close-user-management-modal-btn:hover {
+    color: #0f172a;
+    background: #e2e8f0;
+}
+
+#user-management-modal .table-container {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+}
+
+#user-management-modal #user-list-table th {
+    background: #f1f5f9;
+    color: #475569;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+#user-management-modal #user-list-table td {
+    color: #0f172a;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+#user-management-modal #user-list-table tbody tr,
+#user-management-modal #user-list-table tbody tr:nth-child(odd),
+#user-management-modal #user-list-table tbody tr:nth-child(even) {
+    background: #ffffff;
+}
+
+#user-management-modal #user-list-table tbody tr:hover {
+    background: #f8fafc;
+}
+
+#user-management-modal #user-list-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+#user-management-modal .user-avatar {
+    background: #eff6ff;
+    color: #2563eb;
+    border: 1px solid #bfdbfe;
+}
+
+#user-management-modal .user-email-hint {
+    color: #64748b;
+}
+
+#user-management-modal .role-select {
+    background-color: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%232563EB%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+}
+
+#user-management-modal .role-select:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    background-color: #ffffff;
+}
+
+#user-management-modal .role-select option {
+    background: #ffffff;
+    color: #0f172a;
+}
+
+/* --- Dark Theme --- */
+body.theme-dark #user-management-modal .modal-content.large {
+    background: #12151f;
+    color: #f3f4f6;
+    border: 1px solid #2a2f45;
+    border-top: 4px solid #60a5fa;
+}
+
+body.theme-dark #user-management-modal #user-mgmt-title {
+    color: #f3f4f6 !important;
+}
+
+body.theme-dark #user-management-modal .user-count-badge {
+    background: rgba(96, 165, 250, 0.16);
+    color: #93c5fd;
+}
+
+body.theme-dark #user-management-modal .close-user-management-modal-btn {
+    color: #9ca3af;
+}
+
+body.theme-dark #user-management-modal .close-user-management-modal-btn:hover {
+    color: #f3f4f6;
+    background: #1f2436;
+}
+
+body.theme-dark #user-management-modal .table-container {
+    background: #1a1e2e;
+    border: 1px solid #2d334a;
+}
+
+body.theme-dark #user-management-modal #user-list-table th {
+    background: #151929;
+    color: #9ca3af;
+    border-bottom: 1px solid #2d334a;
+}
+
+body.theme-dark #user-management-modal #user-list-table td {
+    color: #f3f4f6;
+    border-bottom: 1px solid #262b40;
+}
+
+body.theme-dark #user-management-modal #user-list-table tbody tr,
+body.theme-dark #user-management-modal #user-list-table tbody tr:nth-child(odd),
+body.theme-dark #user-management-modal #user-list-table tbody tr:nth-child(even) {
+    background: #1a1e2e;
+}
+
+body.theme-dark #user-management-modal #user-list-table tbody tr:hover {
+    background: #20253a;
+}
+
+body.theme-dark #user-management-modal .user-avatar {
+    background: #1e293b;
+    color: #60a5fa;
+    border: 1px solid #334155;
+}
+
+body.theme-dark #user-management-modal .user-email-hint {
+    color: #9ca3af;
+}
+
+body.theme-dark #user-management-modal .role-select {
+    background-color: #111420;
+    color: #f3f4f6;
+    border: 1px solid #374151;
+    background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2360A5FA%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+}
+
+body.theme-dark #user-management-modal .role-select:focus {
+    outline: none;
+    border-color: #60a5fa;
+    box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2);
+    background-color: #151929;
+}
+
+body.theme-dark #user-management-modal .role-select option {
+    background: #1a1e2e;
+    color: #f3f4f6;
+}
+
+body.theme-dark #user-management-modal .delete-user-btn {
+    color: #f87171;
+}
+
+body.theme-dark #user-management-modal .delete-user-btn:hover {
+    background: #ef4444;
+    color: #ffffff;
+}
+
+/* --- Midnight Blue Theme --- */
+body.theme-midnight-blue #user-management-modal .modal-content.large {
+    background: #0c1929;
+    color: #e0f2fe;
+    border: 1px solid #1e3a5f;
+    border-top: 4px solid #38bdf8;
+}
+
+body.theme-midnight-blue #user-management-modal #user-mgmt-title {
+    color: #e0f2fe !important;
+}
+
+body.theme-midnight-blue #user-management-modal .user-count-badge {
+    background: rgba(56, 189, 248, 0.16);
+    color: #7dd3fc;
+}
+
+body.theme-midnight-blue #user-management-modal .close-user-management-modal-btn {
+    color: #7dd3fc;
+}
+
+body.theme-midnight-blue #user-management-modal .close-user-management-modal-btn:hover {
+    color: #e0f2fe;
+    background: #13243e;
+}
+
+body.theme-midnight-blue #user-management-modal .table-container {
+    background: #13243e;
+    border: 1px solid #1e3a5f;
+}
+
+body.theme-midnight-blue #user-management-modal #user-list-table th {
+    background: #091322;
+    color: #7dd3fc;
+    border-bottom: 1px solid #1e3a5f;
+}
+
+body.theme-midnight-blue #user-management-modal #user-list-table td {
+    color: #e0f2fe;
+    border-bottom: 1px solid #1e3a5f;
+}
+
+body.theme-midnight-blue #user-management-modal #user-list-table tbody tr,
+body.theme-midnight-blue #user-management-modal #user-list-table tbody tr:nth-child(odd),
+body.theme-midnight-blue #user-management-modal #user-list-table tbody tr:nth-child(even) {
+    background: #13243e;
+}
+
+body.theme-midnight-blue #user-management-modal #user-list-table tbody tr:hover {
+    background: #172e4f;
+}
+
+body.theme-midnight-blue #user-management-modal .user-avatar {
+    background: #0f2744;
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+body.theme-midnight-blue #user-management-modal .user-email-hint {
+    color: #93c5fd;
+}
+
+body.theme-midnight-blue #user-management-modal .role-select {
+    background-color: #0b1626;
+    color: #e0f2fe;
+    border: 1px solid #1e3a5f;
+    background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2338BDF8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+}
+
+body.theme-midnight-blue #user-management-modal .role-select:focus {
+    outline: none;
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+    background-color: #0f1f35;
+}
+
+body.theme-midnight-blue #user-management-modal .role-select option {
+    background: #13243e;
+    color: #e0f2fe;
+}
+
+body.theme-midnight-blue #user-management-modal .delete-user-btn {
+    color: #f87171;
+}
+
+body.theme-midnight-blue #user-management-modal .delete-user-btn:hover {
+    background: #ef4444;
+    color: #ffffff;
+}
+
+/* --- Mobile Member Cards (<= 600px) --- */
+@media (max-width: 600px) {
+    #user-management-modal {
+        padding: 8px 4px;
+    }
+
+    #user-management-modal .modal-content.large {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        margin: 0 auto;
+        padding: 14px 10px;
+        border-radius: 12px;
+        max-height: 94vh;
+    }
+
+    #user-management-modal .table-container {
+        border: none;
+        background: transparent;
+        overflow-x: visible;
+        overflow-y: auto;
+        padding: 0;
+        max-height: calc(94vh - 110px);
+    }
+
+    #user-management-modal #user-list-table {
+        min-width: 0;
+        width: 100%;
+        display: block;
+        background: transparent;
+    }
+
+    #user-management-modal #user-list-table thead {
+        display: none;
+    }
+
+    #user-management-modal #user-list-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    #user-management-modal #user-list-table tbody tr,
+    #user-management-modal #user-list-table tbody tr:nth-child(odd),
+    #user-management-modal #user-list-table tbody tr:nth-child(even) {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+        align-items: center;
+        padding: 12px;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    body.theme-dark #user-management-modal #user-list-table tbody tr,
+    body.theme-dark #user-management-modal #user-list-table tbody tr:nth-child(odd),
+    body.theme-dark #user-management-modal #user-list-table tbody tr:nth-child(even) {
+        border-color: #2d334a;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    body.theme-midnight-blue #user-management-modal #user-list-table tbody tr,
+    body.theme-midnight-blue #user-management-modal #user-list-table tbody tr:nth-child(odd),
+    body.theme-midnight-blue #user-management-modal #user-list-table tbody tr:nth-child(even) {
+        border-color: #1e3a5f;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+    }
+
+    #user-management-modal #user-list-table td {
+        display: block;
+        padding: 0;
+        border: none;
+        width: auto;
+        text-align: left;
+    }
+
+    #user-management-modal #user-list-table td:before {
+        display: none;
+        content: none;
+    }
+
+    #user-management-modal #user-list-table td:first-child {
+        grid-column: 1 / -1;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    body.theme-dark #user-management-modal #user-list-table td:first-child {
+        border-bottom-color: #262b40;
+    }
+
+    body.theme-midnight-blue #user-management-modal #user-list-table td:first-child {
+        border-bottom-color: #1e3a5f;
+    }
+
+    #user-management-modal #user-list-table td:nth-child(2) {
+        width: auto;
+    }
+
+    #user-management-modal #user-list-table td:last-child {
+        width: auto;
+        text-align: right;
+    }
+
+    #user-management-modal #user-list-table td[colspan="3"] {
+        grid-column: 1 / -1;
+        text-align: center;
+        padding: 18px 10px;
+        border-bottom: none;
+    }
+}

@@ -952,14 +952,15 @@ document.addEventListener('DOMContentLoaded', () =>
     // Handle delete user actions (Admin only)
     userListTableBody.addEventListener('click', async (event) =>
     {
-        if (event.target.classList.contains('delete-user-btn'))
+        const deleteBtn = event.target.closest('.delete-user-btn');
+        if (deleteBtn)
         {
-            const userId = event.target.dataset.userId;
-            const label = event.target.getAttribute('aria-label') || 'this user';
+            const userId = deleteBtn.dataset.userId;
+            const rawLabel = deleteBtn.getAttribute('aria-label') || 'this user';
+            const displayLabel = rawLabel.replace(/^Remove\s+/i, '');
 
-            if (!confirm(`Are you sure you want to delete ${label}? This will remove their profile record.`)) return;
+            if (!confirm(`Are you sure you want to remove ${displayLabel} from this church?`)) return;
 
-            const currentUserRole = window.authModule ? window.authModule.getCurrentUserRole() : null;
             const { data: { user: currentUser } } = await supabaseClient.auth.getUser();
 
             if (userId === currentUser?.id)

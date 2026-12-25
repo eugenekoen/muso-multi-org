@@ -116,6 +116,25 @@ async function populateUserManagementModal()
     const supabaseClient = window.getSupabaseClient();
     const userListTableBody = document.querySelector('#user-list-table tbody');
     const orgId = window.activeOrganizationId;
+    const countBadge = document.getElementById('user-count-badge');
+
+    function getInitials(name, email)
+    {
+        const source = (name || '').trim();
+        if (source)
+        {
+            const parts = source.split(/\s+/).filter(Boolean);
+            if (parts.length >= 2)
+            {
+                return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+            }
+            return parts[0].slice(0, 2).toUpperCase();
+        }
+        const emailSrc = (email || '').trim();
+        return emailSrc ? emailSrc[0].toUpperCase() : '?';
+    }
+
+    if (countBadge) countBadge.textContent = '';
 
     if (!orgId)
     {
@@ -136,6 +155,7 @@ async function populateUserManagementModal()
 
         if (!members || members.length === 0)
         {
+            if (countBadge) countBadge.textContent = '0 members';
             userListTableBody.innerHTML = '<tr><td colspan="3">No users found</td></tr>';
             return;
         }
@@ -156,6 +176,11 @@ async function populateUserManagementModal()
         userListTableBody.innerHTML = '';
         const { data: { user: currentUser } } = await supabaseClient.auth.getUser();
         const currentUserIsAdmin = Boolean(window.authModule?.canManageUsers?.());
+
+        if (countBadge)
+        {
+            countBadge.textContent = members.length === 1 ? '1 member' : `${members.length} members`;
+        }
 
         console.log(`UserMgmt: Found ${members.length} members. Admin: ${currentUserIsAdmin}`);
 
@@ -178,27 +203,47 @@ async function populateUserManagementModal()
 
             const nameCell = row.insertCell();
             nameCell.dataset.label = 'Name';
-            if (profile.full_name && profile.email)
-            {
-                nameCell.appendChild(document.createTextNode(`${profile.full_name} `));
-                const emailHint = document.createElement('span');
-                emailHint.className = 'user-email-hint';
-                emailHint.textContent = `(${profile.email})`;
-                nameCell.appendChild(emailHint);
-            } else
-            {
-                nameCell.textContent = profile.full_name || profile.email || 'N/A';
-            }
+
+            const identityDiv = document.createElement('div');
+            identityDiv.className = 'user-identity';
+
+            const avatarSpan = document.createElement('span');
+            avatarSpan.className = 'user-avatar';
+            avatarSpan.setAttribute('aria-hidden', 'true');
+            avatarSpan.textContent = getInitials(profile.full_name, profile.email);
+            identityDiv.appendChild(avatarSpan);
+
+            const metaDiv = document.createElement('div');
+            metaDiv.className = 'user-meta';
+
+            const nameLineDiv = document.createElement('div');
+            nameLineDiv.className = 'user-name-line';
+
+            const fullNameSpan = document.createElement('span');
+            fullNameSpan.className = 'user-full-name';
+            fullNameSpan.textContent = profile.full_name || profile.email || 'N/A';
+            nameLineDiv.appendChild(fullNameSpan);
+
             if (isCurrentUser)
             {
-                nameCell.appendChild(document.createTextNode(' '));
                 const youSpan = document.createElement('span');
-                youSpan.style.fontWeight = 'bold';
-                youSpan.style.color = '#4CAF50';
-                youSpan.style.marginLeft = '5px';
-                youSpan.textContent = '(You)';
-                nameCell.appendChild(youSpan);
+                youSpan.className = 'user-you-badge';
+                youSpan.textContent = 'You';
+                nameLineDiv.appendChild(youSpan);
             }
+
+            metaDiv.appendChild(nameLineDiv);
+
+            if (profile.full_name && profile.email)
+            {
+                const emailHint = document.createElement('span');
+                emailHint.className = 'user-email-hint';
+                emailHint.textContent = profile.email;
+                metaDiv.appendChild(emailHint);
+            }
+
+            identityDiv.appendChild(metaDiv);
+            nameCell.appendChild(identityDiv);
 
             const roleCell = row.insertCell();
             roleCell.dataset.label = 'Role';
@@ -226,13 +271,8 @@ async function populateUserManagementModal()
             if (isCurrentUser)
             {
                 const naSpan = document.createElement('span');
-                naSpan.style.color = '#999';
-                naSpan.style.fontStyle = 'italic';
-                naSpan.style.fontSize = '12px';
-                naSpan.style.display = 'inline-block';
-                naSpan.style.minWidth = '60px';
-                naSpan.style.textAlign = 'center';
-                naSpan.textContent = 'N/A';
+                naSpan.className = 'user-self-tag';
+                naSpan.textContent = 'Current account';
                 actionsCell.appendChild(naSpan);
             } else if (currentUserIsAdmin)
             {
@@ -241,19 +281,24 @@ async function populateUserManagementModal()
                 removeBtn.className = 'delete-user-btn';
                 removeBtn.dataset.userId = member.user_id;
                 removeBtn.setAttribute('aria-label', `Remove ${profile.full_name || profile.email || 'user'}`);
-                removeBtn.textContent = 'Remove';
+                const trashIcon = document.createElement('i');
+                trashIcon.className = 'fa-solid fa-trash-can';
+                trashIcon.setAttribute('aria-hidden', 'true');
+                removeBtn.appendChild(trashIcon);
+                removeBtn.appendChild(document.createTextNode(' Remove'));
                 actionsCell.appendChild(removeBtn);
             } else
             {
                 const dashSpan = document.createElement('span');
-                dashSpan.style.color = '#ccc';
-                dashSpan.textContent = '-';
+                dashSpan.className = 'user-self-tag';
+                dashSpan.textContent = '—';
                 actionsCell.appendChild(dashSpan);
             }
         });
 
     } catch (error)
     {
+        if (countBadge) countBadge.textContent = '';
         userListTableBody.innerHTML = '';
         const errRow = userListTableBody.insertRow();
         const errCell = errRow.insertCell();
